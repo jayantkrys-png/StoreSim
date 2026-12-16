@@ -7,7 +7,8 @@
   --awning-orange-shade: #9A3412;
   --awning-cream: #F7E3CE;
   --awning-cream-shade: #EAD0B6;
-  --awning-shadow: drop-shadow(0 2px 3px rgba(139, 58, 43, 0.16));
+  --awning-edge: rgba(124, 45, 18, 0.3);
+  --awning-shadow: drop-shadow(0 2px 4px rgba(94, 52, 28, 0.16));
 }
 
 html.dark {
@@ -15,6 +16,7 @@ html.dark {
   --awning-orange-shade: #9A3412;
   --awning-cream: #D6C0AA;
   --awning-cream-shade: #BFA58C;
+  --awning-edge: rgba(0, 0, 0, 0.35);
   --awning-shadow: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
   color-scheme: dark;
 }
@@ -22,8 +24,8 @@ html.dark {
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #FAF9F6;
-    color: #1C1917;
+    background-color: #FBF2EA;
+    color: #26150E;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -41,10 +43,12 @@ html.dark {
   }
 }
 
+.dukaan-storefront-canvas,
 .dukaan-landing-canvas {
-  background: radial-gradient(circle at 22% 18%, #FDF7F1 0%, #FBF2EA 65%);
+  background: radial-gradient(circle at 22% 18%, #FDF7F1 0%, #FBF2EA 68%);
 }
 
+html.dark .dukaan-storefront-canvas,
 html.dark .dukaan-landing-canvas {
   background: #141210;
 }

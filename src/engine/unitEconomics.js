@@ -524,13 +524,13 @@ export function getTakeHomeCardTheme(profit) {
     return {
       variant: 'positive',
       cardClass:
-        'bg-[#ECFDF5] border-2 border-[#10B981] dark:bg-[#0D281E] dark:border-[#10B981]/50',
-      titleClass: 'text-[#065F46] dark:text-[#34D399]',
-      subtitleClass: 'text-[#047857] dark:text-[#34D399]',
-      amountClass: 'text-[#059669] dark:text-[#34D399]',
-      monthlyClass: 'text-[#065F46] dark:text-[#34D399]',
+        'bg-[#EBF7F0] border-2 border-[#2E9E6B] shadow-[0_4px_16px_rgba(94,52,28,0.05)] dark:bg-[#0D281E] dark:border-[#10B981]/50',
+      titleClass: 'text-[#117A4B] dark:text-[#34D399]',
+      subtitleClass: 'text-[#117A4B] dark:text-[#34D399]',
+      amountClass: 'text-[#117A4B] dark:text-[#34D399]',
+      monthlyClass: 'text-[#117A4B] dark:text-[#34D399]',
       pillClass:
-        'bg-white/80 border border-[#A7F3D0] text-[#059669] dark:bg-[#1E1B18] dark:border-[#10B981]/50 dark:text-[#34D399]',
+        'bg-[#FDF8F3] border border-[#2E9E6B]/40 text-[#117A4B] dark:bg-[#1E1B18] dark:border-[#10B981]/50 dark:text-[#34D399]',
       subtitle: 'Profit in your pocket',
     };
   }
@@ -538,25 +538,26 @@ export function getTakeHomeCardTheme(profit) {
     return {
       variant: 'negative',
       cardClass:
-        'bg-[#FEF2F2] border-2 border-[#EF4444] dark:bg-[#2B1416] dark:border-[#EF4444]/50',
-      titleClass: 'text-[#991B1B] dark:text-[#F87171]',
-      subtitleClass: 'text-[#B91C1C] dark:text-[#F87171]',
-      amountClass: 'text-[#DC2626] dark:text-[#F87171]',
-      monthlyClass: 'text-[#991B1B] dark:text-[#F87171]',
+        'bg-[#FCECE9] border-2 border-[#D9483B] shadow-[0_4px_16px_rgba(94,52,28,0.05)] dark:bg-[#2B1416] dark:border-[#EF4444]/50',
+      titleClass: 'text-[#B92B20] dark:text-[#F87171]',
+      subtitleClass: 'text-[#B92B20] dark:text-[#F87171]',
+      amountClass: 'text-[#B92B20] dark:text-[#F87171]',
+      monthlyClass: 'text-[#B92B20] dark:text-[#F87171]',
       pillClass:
-        'bg-white/90 border border-[#FECACA] text-[#DC2626] dark:bg-[#1E1B18] dark:border-[#EF4444]/50 dark:text-[#F87171]',
+        'bg-[#FDF8F3] border border-[#D9483B]/40 text-[#B92B20] dark:bg-[#1E1B18] dark:border-[#EF4444]/50 dark:text-[#F87171]',
       subtitle: 'Bills exceed sales',
     };
   }
   return {
     variant: 'zero',
-    cardClass: 'bg-white border border-[#E7E2DA] dark:bg-[#1E1B18] dark:border-[#322C27]',
-    titleClass: 'text-[#1C1917] dark:text-[#F5F0EB]',
-    subtitleClass: 'text-[#78716C] dark:text-[#A89F96]',
-    amountClass: 'text-[#1C1917] dark:text-[#F5F0EB]',
-    monthlyClass: 'text-[#57534E] dark:text-[#A89F96]',
+    cardClass:
+      'bg-[#FDF8F3] border border-[#E6CEBD] shadow-[0_4px_16px_rgba(94,52,28,0.05)] dark:bg-[#1E1B18] dark:border-[#322C27]',
+    titleClass: 'text-[#26150E] dark:text-[#F5F0EB]',
+    subtitleClass: 'text-[#5E4539] dark:text-[#A89F96]',
+    amountClass: 'text-[#26150E] dark:text-[#F5F0EB]',
+    monthlyClass: 'text-[#5E4539] dark:text-[#A89F96]',
     pillClass:
-      'bg-[#FAF9F6] border border-[#E7E2DA] text-[#57534E] dark:bg-[#27231F] dark:border-[#3A332D] dark:text-[#A89F96]',
+      'bg-[#FAF0E6] border border-[#DFC4B0] text-[#5E4539] dark:bg-[#27231F] dark:border-[#3A332D] dark:text-[#A89F96]',
     subtitle: 'Not saved yet',
   };
 }

@@ -1,7 +1,6 @@
 /**
  * Full-width SVG scalloped storefront awning trim.
- * Supports optional height/patternId so it renders cleanly at the viewport top (30px)
- * as well as inside the compact smartphone mockup viewport (14px).
+ * Renders across all app pages (30px) as well as inside the landing smartphone viewport (14px).
  */
 export function StorefrontAwning({
   height = 30,
@@ -43,6 +42,12 @@ export function StorefrontAwning({
               d={`M ${halfW},${bodyH - 2} L ${halfW},${bodyH} A ${radiusX},${radiusY} 0 0,1 0,${bodyH} L 0,${bodyH - 2} A ${radiusX},${Math.max(2, radiusY - 2)} 0 0,0 ${halfW},${bodyH - 2} Z`}
               style={{ fill: 'var(--awning-orange-shade)' }}
             />
+            <path
+              d={`M 0,${bodyH} A ${radiusX},${radiusY} 0 0,0 ${halfW},${bodyH}`}
+              fill="none"
+              style={{ stroke: 'var(--awning-edge)' }}
+              strokeWidth="1"
+            />
 
             {/* Warm cream angled stripe + rounded scallop lobe */}
             <path
@@ -52,6 +57,12 @@ export function StorefrontAwning({
             <path
               d={`M ${stripeW},${bodyH - 2} L ${stripeW},${bodyH} A ${radiusX},${radiusY} 0 0,1 ${halfW},${bodyH} L ${halfW},${bodyH - 2} A ${radiusX},${Math.max(2, radiusY - 2)} 0 0,0 ${stripeW},${bodyH - 2} Z`}
               style={{ fill: 'var(--awning-cream-shade)' }}
+            />
+            <path
+              d={`M ${halfW},${bodyH} A ${radiusX},${radiusY} 0 0,0 ${stripeW},${bodyH}`}
+              fill="none"
+              style={{ stroke: 'var(--awning-edge)' }}
+              strokeWidth="1"
             />
           </pattern>
         </defs>

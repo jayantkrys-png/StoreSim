@@ -77,21 +77,21 @@ export function InventoryEditorModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1917]/50 dark:bg-black/65 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#1E1B18] p-6 shadow-xl border border-[#E7E2DA] dark:border-[#322C27] max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between pb-3 border-b border-[#E7E2DA] dark:border-[#322C27]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#26150E]/45 dark:bg-black/65 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-lg rounded-2xl bg-[#FBF2EA] dark:bg-[#1E1B18] p-6 shadow-xl border border-[#E6CEBD] dark:border-[#322C27] max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-3 border-b border-[#E6CEBD] dark:border-[#322C27]">
           <div className="flex items-center gap-2">
-            <div className="rounded-xl bg-[#FAF9F6] dark:bg-[#27231F] border border-[#E7E2DA] dark:border-[#3A332D] p-2 text-[#8B3A2B] dark:text-[#F97316]">
+            <div className="rounded-xl bg-[#FDF8F3] dark:bg-[#27231F] border border-[#E6CEBD] dark:border-[#3A332D] p-2 text-[#963B23] dark:text-[#F97316]">
               <PackagePlus className="h-5 w-5" />
             </div>
-            <h2 className="text-lg font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+            <h2 className="text-lg font-extrabold text-[#26150E] dark:text-[#F5F0EB]">
               {isEdit ? 'Edit Item' : 'Add Shop Item'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#78716C] dark:text-[#A89F96] hover:bg-[#FAF9F6] dark:hover:bg-[#27231F]"
+            className="rounded-lg p-1.5 text-[#856A5C] dark:text-[#A89F96] hover:bg-[#FAF0E6] dark:hover:bg-[#27231F]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -99,7 +99,7 @@ export function InventoryEditorModal({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+            <label className="block text-xs font-semibold text-[#5E4539] dark:text-[#A89F96] mb-1">
               Item Name
             </label>
             <input
@@ -108,11 +108,11 @@ export function InventoryEditorModal({
               placeholder="e.g., Fresh Paneer (200g)"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+              className="w-full rounded-xl border border-[#DFC4B0] dark:border-[#3A332D] bg-[#FAF0E6] dark:bg-[#27231F] text-[#26150E] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#D9531E] dark:focus:border-[#F97316] focus:outline-none"
             />
             {form.name.trim() && (
-              <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-[#FFF7ED] dark:bg-[#2A1F10] border border-[#FDBA74]/60 dark:border-[#F59E0B]/40 px-2.5 py-1 text-[11px] font-semibold text-[#9A3412] dark:text-[#FBBF24]">
-                <Sparkles className="h-3 w-3 text-[#EA580C] dark:text-[#FBBF24] shrink-0" />
+              <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-[#FADBC5]/70 dark:bg-[#2A1F10] border border-[#EABFA0] dark:border-[#F59E0B]/40 px-2.5 py-1 text-[11px] font-semibold text-[#9A3B1B] dark:text-[#FBBF24]">
+                <Sparkles className="h-3 w-3 text-[#D9531E] dark:text-[#FBBF24] shrink-0" />
                 <span>
                   Estimated waste: ~{inferred.estimatedSpoilageRate}% (updates automatically from your daily sales)
                 </span>
@@ -122,7 +122,7 @@ export function InventoryEditorModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+              <label className="block text-xs font-semibold text-[#5E4539] dark:text-[#A89F96] mb-1">
                 Selling Price (₹)
               </label>
               <input
@@ -132,12 +132,12 @@ export function InventoryEditorModal({
                 required
                 value={form.selling_price}
                 onChange={(e) => setForm({ ...form, selling_price: e.target.value })}
-                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+                className="w-full rounded-xl border border-[#DFC4B0] dark:border-[#3A332D] bg-[#FAF0E6] dark:bg-[#27231F] text-[#26150E] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#D9531E] dark:focus:border-[#F97316] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+              <label className="block text-xs font-semibold text-[#5E4539] dark:text-[#A89F96] mb-1">
                 Buying Cost (₹)
               </label>
               <input
@@ -147,12 +147,12 @@ export function InventoryEditorModal({
                 required
                 value={form.direct_cost}
                 onChange={(e) => setForm({ ...form, direct_cost: e.target.value })}
-                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+                className="w-full rounded-xl border border-[#DFC4B0] dark:border-[#3A332D] bg-[#FAF0E6] dark:bg-[#27231F] text-[#26150E] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#D9531E] dark:focus:border-[#F97316] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+              <label className="block text-xs font-semibold text-[#5E4539] dark:text-[#A89F96] mb-1">
                 Usual Daily Sales
               </label>
               <input
@@ -161,20 +161,20 @@ export function InventoryEditorModal({
                 required
                 value={form.baseline_daily_units}
                 onChange={(e) => setForm({ ...form, baseline_daily_units: e.target.value })}
-                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+                className="w-full rounded-xl border border-[#DFC4B0] dark:border-[#3A332D] bg-[#FAF0E6] dark:bg-[#27231F] text-[#26150E] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#D9531E] dark:focus:border-[#F97316] focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+              <label className="block text-xs font-semibold text-[#5E4539] dark:text-[#A89F96] mb-1">
                 Type of Item
               </label>
               <select
                 value={form.item_role}
                 onChange={(e) => setForm({ ...form, item_role: e.target.value })}
-                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+                className="w-full rounded-xl border border-[#DFC4B0] dark:border-[#3A332D] bg-[#FAF0E6] dark:bg-[#27231F] text-[#26150E] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#D9531E] dark:focus:border-[#F97316] focus:outline-none"
               >
                 <option value="traffic_driver">Crowd Puller (Atta, Milk, Snacks)</option>
                 <option value="core">Everyday Main Item</option>
@@ -183,7 +183,7 @@ export function InventoryEditorModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+              <label className="block text-xs font-semibold text-[#5E4539] dark:text-[#A89F96] mb-1">
                 Daily Making Limit (Optional)
               </label>
               <input
@@ -192,14 +192,14 @@ export function InventoryEditorModal({
                 placeholder="Blank = no limit"
                 value={form.daily_capacity ?? ''}
                 onChange={(e) => setForm({ ...form, daily_capacity: e.target.value })}
-                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+                className="w-full rounded-xl border border-[#DFC4B0] dark:border-[#3A332D] bg-[#FAF0E6] dark:bg-[#27231F] text-[#26150E] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#D9531E] dark:focus:border-[#F97316] focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex items-center justify-between rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] p-3 cursor-pointer">
-              <span className="text-xs font-semibold text-[#1C1917] dark:text-[#F5F0EB]">
+            <label className="flex items-center justify-between rounded-xl border border-[#E6CEBD] dark:border-[#3A332D] bg-[#FDF8F3] dark:bg-[#27231F] p-3 cursor-pointer">
+              <span className="text-xs font-semibold text-[#26150E] dark:text-[#F5F0EB]">
                 Printed MRP Limit
               </span>
               <input
@@ -209,26 +209,26 @@ export function InventoryEditorModal({
                   setTouchedFlags((prev) => ({ ...prev, mrp: true }));
                   setForm({ ...form, is_mrp_capped: e.target.checked });
                 }}
-                className="h-4 w-4 accent-[#EA580C] dark:accent-[#F97316]"
+                className="h-4 w-4 accent-[#D9531E] dark:accent-[#F97316]"
               />
             </label>
 
-            <label className="flex items-center justify-between rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] p-3 cursor-pointer">
-              <span className="text-xs font-semibold text-[#1C1917] dark:text-[#F5F0EB]">
+            <label className="flex items-center justify-between rounded-xl border border-[#E6CEBD] dark:border-[#3A332D] bg-[#FDF8F3] dark:bg-[#27231F] p-3 cursor-pointer">
+              <span className="text-xs font-semibold text-[#26150E] dark:text-[#F5F0EB]">
                 Festival Special
               </span>
               <input
                 type="checkbox"
                 checked={Boolean(form.is_festival_special)}
                 onChange={(e) => setForm({ ...form, is_festival_special: e.target.checked })}
-                className="h-4 w-4 accent-[#EA580C] dark:accent-[#F97316]"
+                className="h-4 w-4 accent-[#D9531E] dark:accent-[#F97316]"
               />
             </label>
           </div>
 
-          <div className="rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] p-3 space-y-2.5">
+          <div className="rounded-xl border border-[#E6CEBD] dark:border-[#3A332D] bg-[#FDF8F3] dark:bg-[#27231F] p-3 space-y-2.5">
             <label className="flex items-center justify-between cursor-pointer">
-              <span className="text-xs font-semibold text-[#1C1917] dark:text-[#F5F0EB]">
+              <span className="text-xs font-semibold text-[#26150E] dark:text-[#F5F0EB]">
                 Loose / Unbranded Item
               </span>
               <input
@@ -238,12 +238,12 @@ export function InventoryEditorModal({
                   setTouchedFlags((prev) => ({ ...prev, loose: true }));
                   setForm({ ...form, is_loose_item: e.target.checked });
                 }}
-                className="h-4 w-4 accent-[#8B3A2B] dark:accent-[#F97316]"
+                className="h-4 w-4 accent-[#963B23] dark:accent-[#F97316]"
               />
             </label>
             {effectiveIsLoose && (
               <div>
-                <label className="block text-[11px] font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                <label className="block text-[11px] font-semibold text-[#5E4539] dark:text-[#A89F96] mb-1">
                   Branded Pack Price Nearby (₹)
                 </label>
                 <input
@@ -254,7 +254,7 @@ export function InventoryEditorModal({
                   onChange={(e) =>
                     setForm({ ...form, branded_equivalent_price: e.target.value })
                   }
-                  className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#1E1B18] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-1.5 text-sm"
+                  className="w-full rounded-xl border border-[#DFC4B0] dark:border-[#3A332D] bg-[#FAF0E6] dark:bg-[#1E1B18] text-[#26150E] dark:text-[#F5F0EB] px-3 py-1.5 text-sm"
                 />
               </div>
             )}
@@ -264,13 +264,13 @@ export function InventoryEditorModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl px-4 py-2 text-sm font-semibold text-[#57534E] dark:text-[#A89F96] hover:bg-[#FAF9F6] dark:hover:bg-[#27231F]"
+              className="rounded-xl border border-[#C98E6B] dark:border-[#3A332D] bg-[#FDF7F2] dark:bg-[#27231F] px-4 py-2 text-sm font-semibold text-[#8A361F] dark:text-[#A89F96] hover:bg-[#FAECE0] dark:hover:bg-[#322C27]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#8B3A2B] hover:bg-[#732E21] dark:bg-[#A84432] dark:hover:bg-[#BD503C] px-5 py-2 text-sm font-bold text-white"
+              className="rounded-xl bg-[#963B23] hover:bg-[#7D2F1A] dark:bg-[#A84432] dark:hover:bg-[#BD503C] px-5 py-2 text-sm font-bold text-white"
             >
               {isEdit ? 'Save Item' : 'Add Item'}
             </button>

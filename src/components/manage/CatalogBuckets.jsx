@@ -9,8 +9,9 @@ const PRIORITY_BUCKETS = [
     renewLabel: 'Order First',
     tag: 'Sells fast & makes good profit',
     tinyTag: '✨ Best Seller',
-    cardCls: 'bg-[#ECFDF5]/60 border-[#A7F3D0] dark:bg-[#0D281E] dark:border-[#10B981]/50',
-    pillCls: 'bg-emerald-100 text-[#059669] dark:bg-[#10B981]/20 dark:text-[#34D399]',
+    cardCls:
+      'bg-[#FDF8F3] border-[#2E9E6B]/60 shadow-[0_4px_16px_rgba(94,52,28,0.05)] dark:bg-[#0D281E] dark:border-[#10B981]/50',
+    pillCls: 'bg-[#EBF7F0] text-[#15803D] border border-[#2E9E6B]/30 dark:bg-[#10B981]/20 dark:text-[#34D399] dark:border-transparent',
   },
   {
     key: 'Hidden Gems',
@@ -18,8 +19,9 @@ const PRIORITY_BUCKETS = [
     renewLabel: 'Promote More',
     tag: 'High profit per piece • Keep visible',
     tinyTag: '💎 Good Profit',
-    cardCls: 'bg-teal-50/60 border-teal-200 dark:bg-[#0D2626] dark:border-[#14B8A6]/50',
-    pillCls: 'bg-teal-100 text-teal-800 dark:bg-[#14B8A6]/20 dark:text-[#2DD4BF]',
+    cardCls:
+      'bg-[#FDF8F3] border-[#0F766E]/50 shadow-[0_4px_16px_rgba(94,52,28,0.05)] dark:bg-[#0D2626] dark:border-[#14B8A6]/50',
+    pillCls: 'bg-[#E8F5F3] text-[#0F766E] border border-[#0F766E]/30 dark:bg-[#14B8A6]/20 dark:text-[#2DD4BF] dark:border-transparent',
   },
   {
     key: 'Busy Traps',
@@ -27,8 +29,9 @@ const PRIORITY_BUCKETS = [
     renewLabel: 'Fix Price',
     tag: 'Sells fast, leaves very little profit',
     tinyTag: '⚠ Low Profit',
-    cardCls: 'bg-[#FFFBEB]/70 border-[#FDE68A] dark:bg-[#2A1F10] dark:border-[#F59E0B]/50',
-    pillCls: 'bg-amber-100 text-[#D97706] dark:bg-[#F59E0B]/20 dark:text-[#FBBF24]',
+    cardCls:
+      'bg-[#FDF8F3] border-[#B45309]/50 shadow-[0_4px_16px_rgba(94,52,28,0.05)] dark:bg-[#2A1F10] dark:border-[#F59E0B]/50',
+    pillCls: 'bg-[#FDF3DF] text-[#B45309] border border-[#B45309]/30 dark:bg-[#F59E0B]/20 dark:text-[#FBBF24] dark:border-transparent',
   },
   {
     key: 'Dead Weight',
@@ -36,8 +39,9 @@ const PRIORITY_BUCKETS = [
     renewLabel: 'Stop Ordering',
     tag: 'Sells slowly & makes little profit',
     tinyTag: '⏸ Slow & Low Profit',
-    cardCls: 'bg-[#FEF2F2]/70 border-[#FECACA] dark:bg-[#2B1416] dark:border-[#EF4444]/50',
-    pillCls: 'bg-rose-100 text-[#DC2626] dark:bg-[#EF4444]/20 dark:text-[#F87171]',
+    cardCls:
+      'bg-[#FDF8F3] border-[#B91C1C]/50 shadow-[0_4px_16px_rgba(94,52,28,0.05)] dark:bg-[#2B1416] dark:border-[#EF4444]/50',
+    pillCls: 'bg-[#FCECE9] text-[#B91C1C] border border-[#B91C1C]/30 dark:bg-[#EF4444]/20 dark:text-[#F87171] dark:border-transparent',
   },
 ];
 
@@ -105,10 +109,10 @@ export function CatalogBuckets({
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB] tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-[#26150E] dark:text-[#F5F0EB] tracking-tight">
             Items &amp; Profit
           </h1>
-          <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A89F96] mt-0.5">
+          <p className="text-xs sm:text-sm text-[#5E4539] dark:text-[#A89F96] mt-0.5">
             See which items make real money, which need a price fix, and what to order next.
           </p>
         </div>
@@ -117,16 +121,16 @@ export function CatalogBuckets({
             type="button"
             disabled={isExporting}
             onClick={handleExportExcel}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6CFC7] dark:border-[#3A332D] bg-white dark:bg-[#27231F] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27] px-3.5 py-2 text-xs font-bold text-[#1C1917] dark:text-[#F5F0EB] transition disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#C98E6B] dark:border-[#3A332D] bg-[#FDF7F2] dark:bg-[#27231F] hover:bg-[#FAECE0] dark:hover:bg-[#322C27] px-3.5 py-2 text-xs font-bold text-[#8A361F] dark:text-[#F5F0EB] transition disabled:opacity-60"
           >
-            <FileSpreadsheet className="h-4 w-4 text-[#059669] dark:text-[#34D399]" />
+            <FileSpreadsheet className="h-4 w-4 text-[#15803D] dark:text-[#34D399]" />
             {isExporting ? 'Preparing...' : 'Download Excel'}
           </button>
 
           <button
             type="button"
             onClick={onAddItem}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B3A2B] hover:bg-[#732E22] dark:bg-[#A84432] dark:hover:bg-[#BD503C] px-4 py-2 text-xs font-bold text-white transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#963B23] hover:bg-[#7D2F1A] dark:bg-[#A84432] dark:hover:bg-[#BD503C] px-4 py-2 text-xs font-bold text-white transition"
           >
             <Plus className="h-4 w-4" />
             Add Item
@@ -135,7 +139,7 @@ export function CatalogBuckets({
       </div>
 
       {exportToast && (
-        <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] dark:border-[#10B981]/50 dark:bg-[#0D281E] px-4 py-2.5 flex items-center gap-2 text-xs font-bold text-[#059669] dark:text-[#34D399]">
+        <div className="rounded-xl border border-[#2E9E6B] bg-[#EBF7F0] dark:border-[#10B981]/50 dark:bg-[#0D281E] px-4 py-2.5 flex items-center gap-2 text-xs font-bold text-[#117A4B] dark:text-[#34D399]">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{exportToast}</span>
         </div>
@@ -152,8 +156,8 @@ export function CatalogBuckets({
               onClick={() => setFilterBucket(pill.id)}
               className={`rounded-full px-3.5 py-1.5 text-xs font-bold border transition ${
                 active
-                  ? 'bg-[#EA580C] dark:bg-[#F97316] text-white border-[#EA580C] dark:border-[#F97316]'
-                  : 'bg-white dark:bg-[#1E1B18] text-[#57534E] dark:text-[#A89F96] border-[#E7E2DA] dark:border-[#322C27] hover:bg-[#FFF7ED] dark:hover:bg-[#27231F]'
+                  ? 'bg-[#D9531E] dark:bg-[#F97316] text-white border-[#D9531E] dark:border-[#F97316]'
+                  : 'bg-[#FDF8F3] dark:bg-[#1E1B18] text-[#5E4539] dark:text-[#A89F96] border-[#E6CEBD] dark:border-[#322C27] hover:bg-[#FAF0E6] dark:hover:bg-[#27231F]'
               }`}
             >
               {pill.label}
@@ -162,7 +166,7 @@ export function CatalogBuckets({
         })}
       </div>
 
-      {/* 4 Horizontal Bucket Summary Cards (Strict Order Priority) */}
+      {/* 4 Horizontal Bucket Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {PRIORITY_BUCKETS.map((b) => {
           const count = audit.buckets[b.key]?.length || 0;
@@ -171,20 +175,20 @@ export function CatalogBuckets({
               key={b.key}
               type="button"
               onClick={() => setFilterBucket((prev) => (prev === b.key ? 'All' : b.key))}
-              className={`rounded-2xl border p-4 text-left transition hover:shadow-2xs ${b.cardCls}`}
+              className={`rounded-2xl border p-4 text-left transition hover:shadow-md ${b.cardCls}`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+                <span className="text-sm font-extrabold text-[#26150E] dark:text-[#F5F0EB]">
                   {b.title}
                 </span>
                 <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${b.pillCls}`}>
                   {b.renewLabel}
                 </span>
               </div>
-              <div className="mt-2 text-2xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+              <div className="mt-2 text-2xl font-extrabold text-[#26150E] dark:text-[#F5F0EB]">
                 {count} {count === 1 ? 'item' : 'items'}
               </div>
-              <div className="mt-0.5 text-[11px] font-medium text-[#57534E] dark:text-[#A89F96]">
+              <div className="mt-0.5 text-[11px] font-medium text-[#5E4539] dark:text-[#A89F96]">
                 {b.tag}
               </div>
             </button>
@@ -193,18 +197,18 @@ export function CatalogBuckets({
       </div>
 
       {/* Single Clean Card: Items & Profit List */}
-      <div className="rounded-2xl bg-white dark:bg-[#1E1B18] border border-[#E7E2DA] dark:border-[#322C27] overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#EFEAE4] dark:border-[#322C27] flex items-center justify-between">
-          <h2 className="text-sm font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+      <div className="rounded-2xl bg-[#FDF8F3] dark:bg-[#1E1B18] border border-[#E6CEBD] dark:border-[#322C27] shadow-[0_4px_16px_rgba(94,52,28,0.05)] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#EFE0D3] dark:border-[#322C27] flex items-center justify-between">
+          <h2 className="text-sm font-extrabold text-[#26150E] dark:text-[#F5F0EB]">
             Items &amp; Profit List
           </h2>
-          <span className="text-xs text-[#78716C] dark:text-[#A89F96]">{visibleItems.length} shown</span>
+          <span className="text-xs text-[#856A5C] dark:text-[#A89F96]">{visibleItems.length} shown</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#EFEAE4] dark:border-[#3A332D] bg-[#FAF9F6] dark:bg-[#27231F] text-[11px] font-bold uppercase tracking-wider text-[#78716C] dark:text-[#A89F96]">
+              <tr className="border-b border-[#E6CEBD] dark:border-[#3A332D] bg-[#F5E7DB] dark:bg-[#27231F] text-[11px] font-bold uppercase tracking-wider text-[#5E4539] dark:text-[#A89F96]">
                 <th className="py-3 px-4">Item</th>
                 <th className="py-3 px-4">Real Cost</th>
                 <th className="py-3 px-4">Profit per Piece</th>
@@ -213,7 +217,7 @@ export function CatalogBuckets({
                 <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#EFEAE4] dark:divide-[#322C27] text-sm">
+            <tbody className="divide-y divide-[#EFE0D3] dark:divide-[#322C27] text-sm">
               {visibleItems.map((item) => {
                 const meta = BUCKET_META_MAP[item.bucket] || PRIORITY_BUCKETS[0];
                 const stockUnits =
@@ -229,18 +233,18 @@ export function CatalogBuckets({
                 return (
                   <tr
                     key={item.id}
-                    className="hover:bg-[#FAF9F6]/70 dark:hover:bg-[#27231F]/70 transition"
+                    className="hover:bg-[#FAF0E6] dark:hover:bg-[#27231F]/70 transition"
                   >
                     {/* 1. Item */}
                     <td className="py-3.5 px-4">
-                      <div className="font-bold text-[#1C1917] dark:text-[#F5F0EB]">{item.name}</div>
-                      <div className="text-[11px] font-semibold text-[#78716C] dark:text-[#A89F96] mt-0.5">
+                      <div className="font-bold text-[#26150E] dark:text-[#F5F0EB]">{item.name}</div>
+                      <div className="text-[11px] font-semibold text-[#856A5C] dark:text-[#A89F96] mt-0.5">
                         {meta.tinyTag}
                       </div>
                     </td>
 
                     {/* 2. Real Cost */}
-                    <td className="py-3.5 px-4 font-bold text-[#1C1917] dark:text-[#F5F0EB]">
+                    <td className="py-3.5 px-4 font-bold text-[#26150E] dark:text-[#F5F0EB]">
                       {formatINR(item.economics.effectiveCost, 1)}
                     </td>
 
@@ -249,24 +253,24 @@ export function CatalogBuckets({
                       <div
                         className={`font-extrabold ${
                           unitMargin >= 0
-                            ? 'text-[#059669] dark:text-[#34D399]'
-                            : 'text-[#DC2626] dark:text-[#F87171]'
+                            ? 'text-[#15803D] dark:text-[#34D399]'
+                            : 'text-[#B91C1C] dark:text-[#F87171]'
                         }`}
                       >
                         {unitMargin >= 0 ? '+' : ''}
                         {formatINR(unitMargin, 1)}
                       </div>
-                      <div className="text-[11px] text-[#78716C] dark:text-[#A89F96]">
+                      <div className="text-[11px] text-[#856A5C] dark:text-[#A89F96]">
                         {marginPct}% profit
                       </div>
                     </td>
 
                     {/* 4. Stock Left */}
                     <td className="py-3.5 px-4">
-                      <div className="font-semibold text-[#1C1917] dark:text-[#F5F0EB]">
+                      <div className="font-semibold text-[#26150E] dark:text-[#F5F0EB]">
                         {stockUnits} left
                       </div>
-                      <div className="text-[11px] text-[#78716C] dark:text-[#A89F96]">
+                      <div className="text-[11px] text-[#856A5C] dark:text-[#A89F96]">
                         (~{runwayDays} days left)
                       </div>
                     </td>
@@ -286,7 +290,7 @@ export function CatalogBuckets({
                         <button
                           type="button"
                           onClick={() => onSimulateItem(item.id)}
-                          className="rounded-lg border border-[#D6CFC7] dark:border-[#3A332D] bg-white dark:bg-[#27231F] px-3 py-1.5 text-xs font-bold text-[#1C1917] dark:text-[#F5F0EB] hover:border-[#EA580C] dark:hover:border-[#F97316] hover:text-[#C2410C] dark:hover:text-[#F97316] transition"
+                          className="rounded-lg border border-[#C98E6B] dark:border-[#3A332D] bg-[#FDF7F2] dark:bg-[#27231F] px-3 py-1.5 text-xs font-bold text-[#8A361F] dark:text-[#F5F0EB] hover:bg-[#FAECE0] dark:hover:bg-[#322C27] transition"
                         >
                           Try Price
                         </button>
@@ -295,20 +299,20 @@ export function CatalogBuckets({
                           type="button"
                           aria-label={`More actions for ${item.name}`}
                           onClick={() => setOpenMenuId((prev) => (prev === item.id ? null : item.id))}
-                          className="rounded-lg p-1.5 text-[#78716C] dark:text-[#A89F96] hover:bg-[#FAF9F6] dark:hover:bg-[#27231F] hover:text-[#1C1917] dark:hover:text-[#F5F0EB]"
+                          className="rounded-lg p-1.5 text-[#856A5C] dark:text-[#A89F96] hover:bg-[#FAF0E6] dark:hover:bg-[#27231F] hover:text-[#26150E] dark:hover:text-[#F5F0EB]"
                         >
                           <MoreVertical className="h-4 w-4" />
                         </button>
 
                         {openMenuId === item.id && (
-                          <div className="absolute right-0 top-9 z-20 w-28 rounded-xl bg-white dark:bg-[#27231F] border border-[#E7E2DA] dark:border-[#3A332D] shadow-md py-1 text-left">
+                          <div className="absolute right-0 top-9 z-20 w-28 rounded-xl bg-[#FDF8F3] dark:bg-[#27231F] border border-[#E6CEBD] dark:border-[#3A332D] shadow-md py-1 text-left">
                             <button
                               type="button"
                               onClick={() => {
                                 setOpenMenuId(null);
                                 onEditItem(item);
                               }}
-                              className="w-full px-3 py-1.5 text-xs font-semibold text-[#1C1917] dark:text-[#F5F0EB] hover:bg-[#FAF9F6] dark:hover:bg-[#322C27]"
+                              className="w-full px-3 py-1.5 text-xs font-semibold text-[#26150E] dark:text-[#F5F0EB] hover:bg-[#FAF0E6] dark:hover:bg-[#322C27]"
                             >
                               Edit Item
                             </button>
@@ -319,7 +323,7 @@ export function CatalogBuckets({
                                   setOpenMenuId(null);
                                   onDeleteItem(item.id);
                                 }}
-                                className="w-full px-3 py-1.5 text-xs font-semibold text-[#DC2626] dark:text-[#F87171] hover:bg-rose-50 dark:hover:bg-[#2B1416]"
+                                className="w-full px-3 py-1.5 text-xs font-semibold text-[#B91C1C] dark:text-[#F87171] hover:bg-[#FCECE9] dark:hover:bg-[#2B1416]"
                               >
                                 Delete
                               </button>

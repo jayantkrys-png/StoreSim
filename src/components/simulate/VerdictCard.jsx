@@ -4,13 +4,13 @@ import { formatINR, formatSignedINR } from '../../utils/formatters.js';
 export function ConfidenceBadge({ confidence }) {
   const styles = {
     'Trained on Your Shop':
-      'bg-emerald-50 text-[#059669] border-emerald-200 dark:bg-[#0D281E] dark:text-[#34D399] dark:border-[#10B981]/50',
+      'bg-[#EBF7F0] text-[#117A4B] border-[#2E9E6B]/40 dark:bg-[#0D281E] dark:text-[#34D399] dark:border-[#10B981]/50',
     Calibrating:
-      'bg-[#FAF9F6] text-[#8B3A2B] border-[#E7E2DA] dark:bg-[#27231F] dark:text-[#F97316] dark:border-[#3A332D]',
+      'bg-[#FAF0E6] text-[#963B23] border-[#DFC4B0] dark:bg-[#27231F] dark:text-[#F97316] dark:border-[#3A332D]',
     Estimate:
-      'bg-amber-50 text-[#D97706] border-amber-200 dark:bg-[#2A1F10] dark:text-[#FBBF24] dark:border-[#F59E0B]/50',
+      'bg-[#FDF3DF] text-[#B45309] border-[#D97706]/40 dark:bg-[#2A1F10] dark:text-[#FBBF24] dark:border-[#F59E0B]/50',
     'Estimate (Low)':
-      'bg-rose-50 text-[#DC2626] border-rose-200 dark:bg-[#2B1416] dark:text-[#F87171] dark:border-[#EF4444]/50',
+      'bg-[#FCECE9] text-[#B92B20] border-[#D9483B]/40 dark:bg-[#2B1416] dark:text-[#F87171] dark:border-[#EF4444]/50',
   };
 
   const plainLabel =
@@ -30,18 +30,18 @@ export function ConfidenceBadge({ confidence }) {
 
 const VERDICT_STYLES = {
   worth_trying: {
-    box: 'bg-emerald-50/80 border-emerald-200 text-[#1C1917] dark:bg-[#0D281E] dark:border-[#10B981]/50 dark:text-[#F5F0EB]',
-    tag: 'text-[#059669] dark:text-[#34D399]',
+    box: 'bg-[#EBF7F0] border-[#2E9E6B] text-[#26150E] dark:bg-[#0D281E] dark:border-[#10B981]/50 dark:text-[#F5F0EB]',
+    tag: 'text-[#117A4B] dark:text-[#34D399]',
     defaultLabel: 'GOOD IDEA',
   },
   risky: {
-    box: 'bg-amber-50/80 border-amber-300 text-amber-950 dark:bg-[#2A1F10] dark:border-[#F59E0B]/50 dark:text-[#FBBF24]',
-    tag: 'text-[#D97706] dark:text-[#FBBF24]',
+    box: 'bg-[#FDF3DF] border-[#D97706] text-[#26150E] dark:bg-[#2A1F10] dark:border-[#F59E0B]/50 dark:text-[#FBBF24]',
+    tag: 'text-[#B45309] dark:text-[#FBBF24]',
     defaultLabel: 'BE CAREFUL',
   },
   bad_call: {
-    box: 'bg-rose-50 border-rose-300 text-rose-950 dark:bg-[#2B1416] dark:border-[#EF4444]/50 dark:text-[#F87171]',
-    tag: 'text-[#DC2626] dark:text-[#F87171]',
+    box: 'bg-[#FCECE9] border-[#D9483B] text-[#26150E] dark:bg-[#2B1416] dark:border-[#EF4444]/50 dark:text-[#F87171]',
+    tag: 'text-[#B92B20] dark:text-[#F87171]',
     defaultLabel: 'NOT A GOOD IDEA',
   },
 };
@@ -74,13 +74,13 @@ export function VerdictCard({
   const isNegativeMid = profitBand.mid < 0;
   const amountColor =
     statusKey === 'bad_call' || isNegativeMid
-      ? 'text-[#DC2626] dark:text-[#F87171]'
+      ? 'text-[#B92B20] dark:text-[#F87171]'
       : statusKey === 'risky'
-        ? 'text-[#D97706] dark:text-[#FBBF24]'
-        : 'text-[#059669] dark:text-[#34D399]';
+        ? 'text-[#B45309] dark:text-[#FBBF24]'
+        : 'text-[#117A4B] dark:text-[#34D399]';
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-[#1E1B18] border border-[#E7E2DA] dark:border-[#322C27] overflow-hidden">
+    <div className="rounded-2xl bg-[#FDF8F3] dark:bg-[#1E1B18] border border-[#E6CEBD] dark:border-[#322C27] shadow-[0_4px_16px_rgba(94,52,28,0.05)] overflow-hidden">
       <div className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ConfidenceBadge confidence={confidence} />
@@ -90,8 +90,8 @@ export function VerdictCard({
               onClick={onApply}
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
                 appliedLabel
-                  ? 'bg-[#059669] text-white'
-                  : 'bg-[#8B3A2B] text-white hover:bg-[#732E21] dark:bg-[#A84432] dark:hover:bg-[#BD503C]'
+                  ? 'bg-[#117A4B] text-white'
+                  : 'bg-[#963B23] text-white hover:bg-[#7D2F1A] dark:bg-[#A84432] dark:hover:bg-[#BD503C]'
               }`}
             >
               <CheckCircle2 className="h-4 w-4" />
@@ -109,32 +109,32 @@ export function VerdictCard({
         </div>
 
         {/* Likely Profit Range (Low to High) */}
-        <div className="rounded-xl bg-[#FAF9F6] dark:bg-[#27231F] border border-[#E7E2DA] dark:border-[#3A332D] p-4">
-          <div className="text-xs font-semibold text-[#57534E] dark:text-[#A89F96]">{bandLabel}</div>
+        <div className="rounded-xl bg-[#FAF0E6] dark:bg-[#27231F] border border-[#E6CEBD] dark:border-[#3A332D] p-4">
+          <div className="text-xs font-semibold text-[#5E4539] dark:text-[#A89F96]">{bandLabel}</div>
           <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
             <div className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${amountColor}`}>
               {fmt(profitBand.mid)}
-              <span className="text-sm font-semibold text-[#78716C] dark:text-[#A89F96]">{bandSuffix}</span>
+              <span className="text-sm font-semibold text-[#856A5C] dark:text-[#A89F96]">{bandSuffix}</span>
             </div>
-            <div className="text-xs text-[#57534E] dark:text-[#A89F96]">
+            <div className="text-xs text-[#5E4539] dark:text-[#A89F96]">
               Range:{' '}
-              <strong className="text-[#1C1917] dark:text-[#F5F0EB]">{fmt(profitBand.low)}</strong> to{' '}
-              <strong className="text-[#1C1917] dark:text-[#F5F0EB]">{fmt(profitBand.high)}</strong>
+              <strong className="text-[#26150E] dark:text-[#F5F0EB]">{fmt(profitBand.low)}</strong> to{' '}
+              <strong className="text-[#26150E] dark:text-[#F5F0EB]">{fmt(profitBand.high)}</strong>
             </div>
           </div>
-          <div className="mt-3 relative h-2 rounded-full bg-[#E7E2DA] dark:bg-[#322C27] overflow-hidden">
+          <div className="mt-3 relative h-2 rounded-full bg-[#E6CEBD] dark:bg-[#322C27] overflow-hidden">
             <div
               className={`absolute inset-y-0 left-[12%] right-[12%] rounded-full ${
                 statusKey === 'bad_call' || isNegativeMid
-                  ? 'bg-[#DC2626]/70'
+                  ? 'bg-[#D9483B]/80'
                   : statusKey === 'risky'
                     ? 'bg-[#D97706]/80'
-                    : 'bg-[#059669]/80'
+                    : 'bg-[#2E9E6B]/80'
               }`}
             />
-            <div className="absolute top-0 bottom-0 left-1/2 w-1 -translate-x-1/2 bg-[#1C1917] dark:bg-[#F5F0EB]" />
+            <div className="absolute top-0 bottom-0 left-1/2 w-1 -translate-x-1/2 bg-[#26150E] dark:bg-[#F5F0EB]" />
           </div>
-          <div className="mt-1.5 flex justify-between text-[11px] text-[#78716C] dark:text-[#A89F96]">
+          <div className="mt-1.5 flex justify-between text-[11px] text-[#856A5C] dark:text-[#A89F96]">
             <span>Worst: {fmt(profitBand.low)}</span>
             <span>Likely: {fmt(profitBand.mid)}</span>
             <span>Best: {fmt(profitBand.high)}</span>
@@ -142,8 +142,8 @@ export function VerdictCard({
         </div>
 
         {/* 1 Actionable Takeaway */}
-        <div className="flex items-start gap-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#27231F] border border-[#E7E2DA] dark:border-[#3A332D] px-4 py-3 text-xs sm:text-sm text-[#1C1917] dark:text-[#F5F0EB]">
-          <Lightbulb className="h-4 w-4 text-[#8B3A2B] dark:text-[#F97316] shrink-0 mt-0.5" />
+        <div className="flex items-start gap-2.5 rounded-xl bg-[#FAF0E6] dark:bg-[#27231F] border border-[#E6CEBD] dark:border-[#3A332D] px-4 py-3 text-xs sm:text-sm text-[#26150E] dark:text-[#F5F0EB]">
+          <Lightbulb className="h-4 w-4 text-[#963B23] dark:text-[#F97316] shrink-0 mt-0.5" />
           <span>
             <strong>Next step:</strong> {takeaway}
           </span>

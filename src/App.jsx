@@ -314,24 +314,12 @@ export default function App() {
   const isLanding = screen === 'landing';
 
   return (
-    <div
-      className={`min-h-screen flex flex-col ${
-        isLanding
-          ? 'dukaan-landing-canvas text-[#26150E] dark:text-[#F5F0EB]'
-          : 'bg-[#FAF9F6] text-[#1C1917] dark:bg-[#141210] dark:text-[#F5F0EB]'
-      }`}
-    >
-      {/* Full-Width SVG Scalloped Storefront Awning + Single-Row 68px Header */}
+    <div className="min-h-screen flex flex-col dukaan-storefront-canvas text-[#26150E] dark:text-[#F5F0EB]">
+      {/* Full-Width SVG Scalloped Storefront Awning + Unified Single-Row 68px Header */}
       <div className="sticky top-0 z-30">
         <StorefrontAwning />
 
-        <header
-          className={`border-b transition-colors ${
-            isLanding
-              ? 'bg-[#FDF7F2] border-[#EBD7C8] dark:bg-[#1E1B18] dark:border-[#322C27]'
-              : 'bg-white border-[#EFEAE4] dark:bg-[#1E1B18] dark:border-[#322C27]'
-          }`}
-        >
+        <header className="border-b bg-[#FDF7F2] border-[#EBD7C8] dark:bg-[#1E1B18] dark:border-[#322C27] transition-colors">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-4">
             {/* Left Cluster: Illustrated Storefront Icon + DukaanSim + Solid Burnt-Orange v1.0 Pill + Shop Selector */}
             <div className="flex items-center shrink-0">
@@ -342,7 +330,7 @@ export default function App() {
               >
                 <BrandStorefrontIcon className="w-8 h-8 shrink-0 transition-transform group-hover:scale-105" />
                 <div className="flex items-center gap-2">
-                  <span className="text-[18px] font-extrabold tracking-tight text-[#2A1810] dark:text-[#F5F0EB] leading-none">
+                  <span className="text-[18px] font-extrabold tracking-tight text-[#26150E] dark:text-[#F5F0EB] leading-none">
                     DukaanSim
                   </span>
                   <span className="inline-block rounded-full bg-[#D9531E] text-white text-xs font-semibold px-2.5 py-0.5 leading-none">
@@ -353,21 +341,21 @@ export default function App() {
 
               {!isLanding && (
                 <div className="flex items-center gap-2 ml-[20px]">
-                  <div className="relative flex items-center justify-between gap-3 border border-[#D6CFC7] dark:border-[#3A332D] rounded-xl px-3.5 py-1.5 bg-white dark:bg-[#27231F] hover:border-[#EA580C] dark:hover:border-[#F97316] transition">
+                  <div className="relative flex items-center justify-between gap-3 border border-[#DFC4B0] dark:border-[#3A332D] rounded-xl px-3.5 py-1.5 bg-[#FBF2EA] dark:bg-[#27231F] hover:border-[#D9531E] dark:hover:border-[#F97316] transition">
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#1C1917] dark:text-[#F5F0EB] leading-tight truncate max-w-[140px] sm:max-w-[175px]">
+                      <div className="text-xs font-bold text-[#26150E] dark:text-[#F5F0EB] leading-tight truncate max-w-[140px] sm:max-w-[175px]">
                         {shop_context.name}
                       </div>
-                      <div className="text-[11px] font-medium text-[#78716C] dark:text-[#A89F96] leading-tight mt-0.5 truncate">
+                      <div className="text-[11px] font-medium text-[#5E4539] dark:text-[#A89F96] leading-tight mt-0.5 truncate">
                         {profile.shortLabel} • {formatCompetitionLabel(shop_context.competition)}
                       </div>
                     </div>
-                    <ChevronDown className="h-4 w-4 text-[#78716C] dark:text-[#A89F96] shrink-0" />
+                    <ChevronDown className="h-4 w-4 text-[#856A5C] dark:text-[#A89F96] shrink-0" />
                     <select
                       aria-label="Shop Switcher"
                       value={activeKey}
                       onChange={(e) => setState((prev) => ({ ...prev, activeShopKey: e.target.value }))}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB]"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-[#FBF2EA] dark:bg-[#27231F] text-[#26150E] dark:text-[#F5F0EB]"
                     >
                       {Object.entries(state.shops).map(([k, s]) => (
                         <option key={k} value={k}>
@@ -381,9 +369,9 @@ export default function App() {
                     type="button"
                     onClick={() => setShowAreaDrawer(true)}
                     title="View Your Area"
-                    className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#D6CFC7] dark:border-[#3A332D] bg-[#FAF9F6] dark:bg-[#27231F] hover:border-[#EA580C] dark:hover:border-[#F97316] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27] px-2.5 py-2 text-[11px] font-bold text-[#57534E] dark:text-[#A89F96] hover:text-[#C2410C] dark:hover:text-[#F97316] transition shrink-0"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#DFC4B0] dark:border-[#3A332D] bg-[#FBF2EA] dark:bg-[#27231F] hover:border-[#D9531E] dark:hover:border-[#F97316] hover:bg-[#FAECE0] dark:hover:bg-[#322C27] px-2.5 py-2 text-[11px] font-bold text-[#5E4539] dark:text-[#A89F96] hover:text-[#8A361F] dark:hover:text-[#F97316] transition shrink-0"
                   >
-                    <MapPin className="h-3.5 w-3.5 text-[#EA580C] dark:text-[#F97316] shrink-0" />
+                    <MapPin className="h-3.5 w-3.5 text-[#D9531E] dark:text-[#F97316] shrink-0" />
                     <span className="max-w-[115px] truncate">
                       {shop_context.location_profile?.area_archetype || 'Your Area'}
                     </span>
@@ -404,8 +392,8 @@ export default function App() {
                       onClick={() => navigateToScreen(tab.id)}
                       className={`h-full inline-flex items-center whitespace-nowrap text-sm border-b-[3px] transition ${
                         active
-                          ? 'text-[#C2410C] dark:text-[#F97316] font-bold border-[#EA580C] dark:border-[#F97316]'
-                          : 'text-[#1C1917] dark:text-[#F5F0EB] font-medium border-transparent hover:text-[#C2410C] dark:hover:text-[#F97316]'
+                          ? 'text-[#D9531E] dark:text-[#F97316] font-bold border-[#D9531E] dark:border-[#F97316]'
+                          : 'text-[#26150E] dark:text-[#F5F0EB] font-medium border-transparent hover:text-[#D9531E] dark:hover:text-[#F97316]'
                       }`}
                     >
                       {tab.label}
@@ -431,7 +419,7 @@ export default function App() {
                 title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                 aria-label="Toggle dark mode"
                 onClick={() => setTheme((prev) => toggleTheme(prev))}
-                className="rounded-lg border border-[#D6CFC7] dark:border-[#3A332D] bg-white dark:bg-[#27231F] p-2 text-[#57534E] dark:text-[#A89F96] hover:bg-[#FAF9F6] dark:hover:bg-[#322C27] hover:text-[#C2410C] dark:hover:text-[#F97316] transition"
+                className="rounded-xl border border-[#DFC4B0] dark:border-[#3A332D] bg-[#FDF8F3] dark:bg-[#27231F] p-2 text-[#5E4539] dark:text-[#A89F96] hover:bg-[#FAECE0] dark:hover:bg-[#322C27] hover:text-[#8A361F] dark:hover:text-[#F97316] transition"
               >
                 {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>
@@ -442,7 +430,7 @@ export default function App() {
                   title="Open App"
                   aria-label="Open App"
                   onClick={() => navigateToScreen('dashboard')}
-                  className="rounded-lg border border-[#D6CFC7] dark:border-[#3A332D] bg-white dark:bg-[#27231F] p-2 text-[#57534E] dark:text-[#A89F96] hover:bg-[#FAF9F6] dark:hover:bg-[#322C27] hover:text-[#C2410C] dark:hover:text-[#F97316] transition"
+                  className="rounded-xl border border-[#DFC4B0] dark:border-[#3A332D] bg-[#FDF8F3] dark:bg-[#27231F] p-2 text-[#5E4539] dark:text-[#A89F96] hover:bg-[#FAECE0] dark:hover:bg-[#322C27] hover:text-[#8A361F] dark:hover:text-[#F97316] transition"
                 >
                   <ArrowRight className="h-4 w-4" />
                 </button>
@@ -452,7 +440,7 @@ export default function App() {
                   title="Reset Demo Shops"
                   aria-label="Reset Demo Shops"
                   onClick={handleResetSandbox}
-                  className="rounded-lg border border-[#D6CFC7] dark:border-[#3A332D] bg-white dark:bg-[#27231F] p-2 text-[#57534E] dark:text-[#A89F96] hover:bg-[#FAF9F6] dark:hover:bg-[#322C27] hover:text-[#C2410C] dark:hover:text-[#F97316] transition"
+                  className="rounded-xl border border-[#DFC4B0] dark:border-[#3A332D] bg-[#FDF8F3] dark:bg-[#27231F] p-2 text-[#5E4539] dark:text-[#A89F96] hover:bg-[#FAECE0] dark:hover:bg-[#322C27] hover:text-[#8A361F] dark:hover:text-[#F97316] transition"
                 >
                   <RotateCcw className="h-4 w-4" />
                 </button>
@@ -462,7 +450,7 @@ export default function App() {
 
           {/* Mobile-only compact tab strip on <md viewports */}
           {!isLanding && (
-            <nav className="md:hidden flex items-center gap-5 px-4 overflow-x-auto border-t border-[#EFEAE4] dark:border-[#322C27]">
+            <nav className="md:hidden flex items-center gap-5 px-4 overflow-x-auto border-t border-[#EBD7C8] dark:border-[#322C27]">
               {NAV_TABS.map((tab) => {
                 const active = screen === tab.id;
                 return (
@@ -472,8 +460,8 @@ export default function App() {
                     onClick={() => navigateToScreen(tab.id)}
                     className={`py-2.5 whitespace-nowrap text-xs border-b-[3px] transition ${
                       active
-                        ? 'text-[#C2410C] dark:text-[#F97316] font-bold border-[#EA580C] dark:border-[#F97316]'
-                        : 'text-[#1C1917] dark:text-[#F5F0EB] font-medium border-transparent'
+                        ? 'text-[#D9531E] dark:text-[#F97316] font-bold border-[#D9531E] dark:border-[#F97316]'
+                        : 'text-[#26150E] dark:text-[#F5F0EB] font-medium border-transparent'
                     }`}
                   >
                     {tab.label}

@@ -919,16 +919,16 @@ describe('Manage Dashboard Profit Identity, New-Shop State & Card 4 Colors', () 
 
   it('(c) switches Card 4 to red loss style when Take-Home Profit < 0 and neutral when 0', () => {
     expect(getTakeHomeCardTheme(450).variant).toBe('positive');
-    expect(getTakeHomeCardTheme(450).cardClass).toContain('bg-[#ECFDF5]');
+    expect(getTakeHomeCardTheme(450).cardClass).toContain('bg-[#EBF7F0]');
 
     expect(getTakeHomeCardTheme(0).variant).toBe('zero');
-    expect(getTakeHomeCardTheme(0).cardClass).toContain('bg-white');
+    expect(getTakeHomeCardTheme(0).cardClass).toContain('bg-[#FDF8F3]');
 
     const lossTheme = getTakeHomeCardTheme(-500);
     expect(lossTheme.variant).toBe('negative');
-    expect(lossTheme.cardClass).toContain('bg-[#FEF2F2]');
-    expect(lossTheme.cardClass).toContain('border-[#EF4444]');
-    expect(lossTheme.amountClass).toContain('text-[#DC2626]');
+    expect(lossTheme.cardClass).toContain('bg-[#FCECE9]');
+    expect(lossTheme.cardClass).toContain('border-[#D9483B]');
+    expect(lossTheme.amountClass).toContain('text-[#B92B20]');
 
     const lossHtml = renderToStaticMarkup(
       React.createElement(ManageView, {
@@ -943,8 +943,8 @@ describe('Manage Dashboard Profit Identity, New-Shop State & Card 4 Colors', () 
         onOrderWinner: () => {},
       })
     );
-    expect(lossHtml).toContain('bg-[#FEF2F2]');
-    expect(lossHtml).toContain('border-[#EF4444]');
+    expect(lossHtml).toContain('bg-[#FCECE9]');
+    expect(lossHtml).toContain('border-[#D9483B]');
     expect(lossHtml).toContain('Bills exceed sales');
   });
 });
