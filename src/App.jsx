@@ -6,9 +6,9 @@ import {
   Moon,
   Plus,
   RotateCcw,
-  Store,
   Sun,
 } from 'lucide-react';
+import { BrandStorefrontIcon } from './components/landing/ShopIllustrations.jsx';
 import { DEMO_SHOPS, INDUSTRY_PROFILES } from './data/industryProfiles.js';
 import { calibrateFromDecision } from './engine/calibration.js';
 import { createBrowserHistorySync, parseScreenFromHash } from './engine/navigation.js';
@@ -314,26 +314,38 @@ export default function App() {
   const isLanding = screen === 'landing';
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#1C1917] dark:bg-[#141210] dark:text-[#F5F0EB] flex flex-col">
+    <div
+      className={`min-h-screen flex flex-col ${
+        isLanding
+          ? 'dukaan-landing-canvas text-[#26150E] dark:text-[#F5F0EB]'
+          : 'bg-[#FAF9F6] text-[#1C1917] dark:bg-[#141210] dark:text-[#F5F0EB]'
+      }`}
+    >
       {/* Full-Width SVG Scalloped Storefront Awning + Single-Row 68px Header */}
       <div className="sticky top-0 z-30">
         <StorefrontAwning />
 
-        <header className="bg-white dark:bg-[#1E1B18] border-b border-[#EFEAE4] dark:border-[#322C27]">
+        <header
+          className={`border-b transition-colors ${
+            isLanding
+              ? 'bg-[#FDF7F2] border-[#EBD7C8] dark:bg-[#1E1B18] dark:border-[#322C27]'
+              : 'bg-white border-[#EFEAE4] dark:bg-[#1E1B18] dark:border-[#322C27]'
+          }`}
+        >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-4">
-            {/* Left Cluster: Outline Storefront Icon + DukaanSim v1.0 + 20px + Two-Line Shop Selector */}
+            {/* Left Cluster: Illustrated Storefront Icon + DukaanSim + Solid Burnt-Orange v1.0 Pill + Shop Selector */}
             <div className="flex items-center shrink-0">
               <button
                 type="button"
                 onClick={() => navigateToScreen('landing')}
                 className="flex items-center gap-2.5 text-left group shrink-0"
               >
-                <Store className="h-6 w-6 text-[#E25822] group-hover:text-[#C84316] dark:text-[#F97316] transition shrink-0" strokeWidth={2} />
-                <div className="flex flex-col items-start">
-                  <span className="text-[18px] font-extrabold tracking-tight text-[#1C1917] dark:text-[#F5F0EB] leading-none">
+                <BrandStorefrontIcon className="w-8 h-8 shrink-0 transition-transform group-hover:scale-105" />
+                <div className="flex items-center gap-2">
+                  <span className="text-[18px] font-extrabold tracking-tight text-[#2A1810] dark:text-[#F5F0EB] leading-none">
                     DukaanSim
                   </span>
-                  <span className="mt-1 inline-block rounded-full bg-[#FDECE4] dark:bg-[#2A1F10] text-[#C2410C] dark:text-[#F97316] text-[11px] font-bold px-2 py-0.5 leading-none">
+                  <span className="inline-block rounded-full bg-[#D9531E] text-white text-xs font-semibold px-2.5 py-0.5 leading-none">
                     v1.0
                   </span>
                 </div>
@@ -408,7 +420,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowNewShop(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B3A2B] hover:bg-[#732E22] dark:bg-[#A84432] dark:hover:bg-[#BD503C] px-3.5 py-2 text-xs font-bold text-white transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#963B23] hover:bg-[#7D2F1A] dark:bg-[#A84432] dark:hover:bg-[#BD503C] px-3.5 py-2 text-xs font-bold text-white transition"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add My Shop

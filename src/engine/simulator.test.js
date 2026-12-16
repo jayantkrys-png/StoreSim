@@ -8,6 +8,7 @@ import { CatalogBuckets } from '../components/manage/CatalogBuckets.jsx';
 import { SimulateView } from '../components/simulate/SimulateView.jsx';
 import { AreaCompetitionDrawer } from '../components/location/AreaCompetitionDrawer.jsx';
 import { NewShopModal } from '../components/onboarding/NewShopModal.jsx';
+import { LandingPage } from '../components/landing/LandingPage.jsx';
 import { THEME_STORAGE_KEY, applyTheme, loadSavedTheme, toggleTheme } from '../utils/theme.js';
 import { DEMO_SHOPS, INDUSTRY_PROFILES, scanPinMarket } from '../data/industryProfiles.js';
 import { buildShopWorkbook } from '../utils/exportShopExcel.ts';
@@ -1160,5 +1161,26 @@ describe('Plain-English Wording & Warm Storefront Dark Mode', () => {
     expect(html).toContain('required=""');
     expect(html).toContain('Enter your shop&#x27;s name to move forward');
     expect(html).toContain('disabled=""');
+  });
+
+  it('renders LandingPage with warm storefront styling, tall phone mockup, and custom shop illustrations', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(LandingPage, {
+        onAddMyShop: () => {},
+        onOpenDemoShop: () => {},
+        onExploreDemos: () => {},
+      })
+    );
+    expect(html).toContain('bg-[#963B23]');
+    expect(html).toContain('bg-[#D9531E]');
+    expect(html).toContain('min-h-[590px]');
+    expect(html).toContain('Try dragging slider to test live');
+    expect(html).toContain('CHOOSE YOUR SHOP TYPE TO TEST IT');
+    expect(html).toContain('Grocery &amp; Daily Essentials');
+    expect(html).toContain('Mithai &amp; Snacks');
+    expect(html).toContain('Clothes &amp; Shoes');
+    expect(html).toContain('Tools &amp; Supplies');
+    expect(html).toContain('Medicines &amp; Chemists');
+    expect(html).toContain('Try →');
   });
 });

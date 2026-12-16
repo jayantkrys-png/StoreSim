@@ -1,53 +1,62 @@
 /**
- * Full-width SVG scalloped storefront awning trim along the top viewport edge.
- * Uses CSS variables so Light and Dark Mode swap warm terracotta/cream stripes cleanly.
+ * Full-width SVG scalloped storefront awning trim.
+ * Supports optional height/patternId so it renders cleanly at the viewport top (30px)
+ * as well as inside the compact smartphone mockup viewport (14px).
  */
-export function StorefrontAwning() {
+export function StorefrontAwning({
+  height = 30,
+  patternId = 'dukaan-awning-stripes',
+  className = 'w-full overflow-hidden leading-none select-none bg-[#FDF7F2] dark:bg-[#141210]',
+}) {
+  const isCompact = height <= 18;
+  const stripeW = isCompact ? 36 : 72;
+  const halfW = stripeW / 2;
+  const radiusX = halfW / 2;
+  const radiusY = isCompact ? 4.5 : 10;
+  const bodyH = height - radiusY;
+
   return (
-    <div
-      className="w-full overflow-hidden leading-none select-none bg-[#FAF9F6] dark:bg-[#141210]"
-      aria-hidden="true"
-    >
+    <div className={className} aria-hidden="true">
       <svg
         width="100%"
-        height="30"
+        height={height}
         preserveAspectRatio="none"
-        className="block w-full h-[30px]"
-        style={{ filter: 'var(--awning-shadow)' }}
+        className="block w-full"
+        style={{ height: `${height}px`, filter: 'var(--awning-shadow)' }}
       >
         <defs>
           <pattern
-            id="dukaan-awning-stripes"
-            width="72"
-            height="30"
+            id={patternId}
+            width={stripeW}
+            height={height}
             patternUnits="userSpaceOnUse"
           >
             {/* Top-left corner wrap for seamless angled tiling */}
-            <path d="M 0,0 L 4,0 L 0,20 Z" style={{ fill: 'var(--awning-cream)' }} />
+            <path d={`M 0,0 L 3,0 L 0,${bodyH} Z`} style={{ fill: 'var(--awning-cream)' }} />
 
-            {/* Warm burnt-orange angled stripe + rounded scallop lobe */}
+            {/* Terracotta-brown angled stripe + rounded scallop lobe */}
             <path
-              d="M 4,0 L 40,0 L 36,20 A 18,10 0 0,1 0,20 Z"
+              d={`M 3,0 L ${halfW + 3},0 L ${halfW},${bodyH} A ${radiusX},${radiusY} 0 0,1 0,${bodyH} Z`}
               style={{ fill: 'var(--awning-orange)' }}
             />
             <path
-              d="M 36,17 L 36,20 A 18,10 0 0,1 0,20 L 0,17 A 18,8 0 0,0 36,17 Z"
+              d={`M ${halfW},${bodyH - 2} L ${halfW},${bodyH} A ${radiusX},${radiusY} 0 0,1 0,${bodyH} L 0,${bodyH - 2} A ${radiusX},${Math.max(2, radiusY - 2)} 0 0,0 ${halfW},${bodyH - 2} Z`}
               style={{ fill: 'var(--awning-orange-shade)' }}
             />
 
             {/* Warm cream angled stripe + rounded scallop lobe */}
             <path
-              d="M 40,0 L 76,0 L 72,20 A 18,10 0 0,1 36,20 Z"
+              d={`M ${halfW + 3},0 L ${stripeW + 3},0 L ${stripeW},${bodyH} A ${radiusX},${radiusY} 0 0,1 ${halfW},${bodyH} Z`}
               style={{ fill: 'var(--awning-cream)' }}
             />
             <path
-              d="M 72,17 L 72,20 A 18,10 0 0,1 36,20 L 36,17 A 18,8 0 0,0 72,17 Z"
+              d={`M ${stripeW},${bodyH - 2} L ${stripeW},${bodyH} A ${radiusX},${radiusY} 0 0,1 ${halfW},${bodyH} L ${halfW},${bodyH - 2} A ${radiusX},${Math.max(2, radiusY - 2)} 0 0,0 ${stripeW},${bodyH - 2} Z`}
               style={{ fill: 'var(--awning-cream-shade)' }}
             />
           </pattern>
         </defs>
 
-        <rect x="0" y="0" width="100%" height="30" fill="url(#dukaan-awning-stripes)" />
+        <rect x="0" y="0" width="100%" height={height} fill={`url(#${patternId})`} />
       </svg>
     </div>
   );

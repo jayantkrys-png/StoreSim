@@ -3,11 +3,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --awning-orange: #E25822;
-  --awning-orange-shade: #C84316;
-  --awning-cream: #FDEBD0;
-  --awning-cream-shade: #F5D6B3;
-  --awning-shadow: drop-shadow(0 2px 3px rgba(139, 58, 43, 0.14));
+  --awning-orange: #B8451F;
+  --awning-orange-shade: #9A3412;
+  --awning-cream: #F7E3CE;
+  --awning-cream-shade: #EAD0B6;
+  --awning-shadow: drop-shadow(0 2px 3px rgba(139, 58, 43, 0.16));
 }
 
 html.dark {
@@ -33,12 +33,20 @@ html.dark {
   }
 
   input[type="range"] {
-    accent-color: #EA580C;
+    accent-color: #D9531E;
   }
 
   html.dark input[type="range"] {
     accent-color: #F97316;
   }
+}
+
+.dukaan-landing-canvas {
+  background: radial-gradient(circle at 22% 18%, #FDF7F1 0%, #FBF2EA 65%);
+}
+
+html.dark .dukaan-landing-canvas {
+  background: #141210;
 }
 
 html.dark .leaflet-tile-pane {
