@@ -103,7 +103,15 @@ export function NewShopModal({ onCreateShop, onClose }) {
 
   function handleFinish(e) {
     e.preventDefault();
-    if (!locationProfile) return;
+    if (step === 1) {
+      if (shopName.trim()) setStep(2);
+      return;
+    }
+    if (step === 2) {
+      if (locationProfile && !isScanning) setStep(3);
+      return;
+    }
+    if (!shopName.trim() || !locationProfile) return;
 
     const validItems = items
       .filter((i) => i.name.trim())
@@ -136,7 +144,7 @@ export function NewShopModal({ onCreateShop, onClose }) {
     onCreateShop(newKey, {
       shop_context: {
         id: newKey,
-        name: shopName.trim() || `My ${profile.shortLabel} Shop`,
+        name: shopName.trim(),
         shop_type: shopType,
         city_tier: mapUrbanTierToCityTier(locationProfile.urban_tier),
         pin_code: locationProfile.postcode || addressQuery.trim() || '',
@@ -184,14 +192,22 @@ export function NewShopModal({ onCreateShop, onClose }) {
           {step === 1 && (
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Shop Name</label>
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                  Shop Name <span className="text-[#DC2626] dark:text-[#F87171]">*</span>
+                </label>
                 <input
                   type="text"
+                  required
                   placeholder="e.g., Patel Provision Store"
                   value={shopName}
                   onChange={(e) => setShopName(e.target.value)}
                   className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
                 />
+                {!shopName.trim() && (
+                  <p className="mt-1 text-[11px] font-medium text-[#C2410C] dark:text-[#F97316]">
+                    Enter your shop&apos;s name to move forward
+                  </p>
+                )}
               </div>
 
               <div>
@@ -422,7 +438,10 @@ export function NewShopModal({ onCreateShop, onClose }) {
             {step < 3 ? (
               <button
                 type="button"
-                disabled={step === 2 && (!locationProfile || isScanning)}
+                disabled={
+                  (step === 1 && !shopName.trim()) ||
+                  (step === 2 && (!locationProfile || isScanning))
+                }
                 onClick={() => setStep((s) => s + 1)}
                 className="inline-flex items-center gap-1 rounded-xl bg-[#8B3A2B] hover:bg-[#732E22] dark:bg-[#A84432] dark:hover:bg-[#BD503C] px-5 py-2 text-xs font-bold text-white disabled:opacity-45 disabled:cursor-not-allowed"
               >

@@ -7,6 +7,7 @@ import { StockExpiryView } from '../components/stock/StockExpiryView.jsx';
 import { CatalogBuckets } from '../components/manage/CatalogBuckets.jsx';
 import { SimulateView } from '../components/simulate/SimulateView.jsx';
 import { AreaCompetitionDrawer } from '../components/location/AreaCompetitionDrawer.jsx';
+import { NewShopModal } from '../components/onboarding/NewShopModal.jsx';
 import { THEME_STORAGE_KEY, applyTheme, loadSavedTheme, toggleTheme } from '../utils/theme.js';
 import { DEMO_SHOPS, INDUSTRY_PROFILES, scanPinMarket } from '../data/industryProfiles.js';
 import { buildShopWorkbook } from '../utils/exportShopExcel.ts';
@@ -1147,5 +1148,17 @@ describe('Plain-English Wording & Warm Storefront Dark Mode', () => {
     expect(afterLight).toBe('light');
     expect(classSet.has('dark')).toBe(false);
     expect(mockStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+  });
+
+  it('requires shop name in Add My Shop Step 1 before advancing', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(NewShopModal, {
+        onCreateShop: () => {},
+        onClose: () => {},
+      })
+    );
+    expect(html).toContain('required=""');
+    expect(html).toContain('Enter your shop&#x27;s name to move forward');
+    expect(html).toContain('disabled=""');
   });
 });
