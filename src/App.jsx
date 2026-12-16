@@ -8,7 +8,7 @@ import {
   RotateCcw,
   Sun,
 } from 'lucide-react';
-import { BrandStorefrontIcon } from './components/landing/ShopIllustrations.jsx';
+import { DukaanLogo } from './components/DukaanLogo.tsx';
 import { DEMO_SHOPS, INDUSTRY_PROFILES } from './data/industryProfiles.js';
 import { calibrateFromDecision } from './engine/calibration.js';
 import { createBrowserHistorySync, parseScreenFromHash } from './engine/navigation.js';
@@ -326,17 +326,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => navigateToScreen('landing')}
-                className="flex items-center gap-2.5 text-left group shrink-0"
+                className="flex items-center text-left group shrink-0"
               >
-                <BrandStorefrontIcon className="w-8 h-8 shrink-0 transition-transform group-hover:scale-105" />
-                <div className="flex items-center gap-2">
-                  <span className="text-[18px] font-extrabold tracking-tight text-[#26150E] dark:text-[#F5F0EB] leading-none">
-                    DukaanSim
-                  </span>
-                  <span className="inline-block rounded-full bg-[#D9531E] text-white text-xs font-semibold px-2.5 py-0.5 leading-none">
-                    v1.0
-                  </span>
-                </div>
+                <DukaanLogo />
               </button>
 
               {!isLanding && (
