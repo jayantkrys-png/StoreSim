@@ -32,6 +32,30 @@ export const OVERLAP_TIERS = {
   often: { id: 'often', label: 'Often (75%)', rate: 0.75 },
 };
 
+const AREA_DEMAND_MULTIPLIERS = {
+  'Residential Colony': { Normal: 0.98, Busy: 1.25, Festival: 1.05 },
+  'Near College / Office': { Normal: 1.12, Busy: 0.90, Festival: 0.95 },
+  'Hospital / Transit Zone': { Normal: 1.03, Busy: 1.03, Festival: 1.0 },
+  'Main Market': { Normal: 1.0, Busy: 1.20, Festival: 1.10 },
+  'Local Town': { Normal: 1.0, Busy: 1.12, Festival: 1.0 },
+};
+
+export function getAreaDemandMultipliers(areaArchetype) {
+  return AREA_DEMAND_MULTIPLIERS[areaArchetype] || { Normal: 1.0, Busy: 1.15, Festival: 1.0 };
+}
+
+export function getCrowdBatchMultiplier(densityLabel) {
+  if (densityLabel === 'High Crowd') return 1.2;
+  if (densityLabel === 'Quiet Area') return 0.75;
+  return 1.0;
+}
+
+export function getBaselineReactionScale(competition) {
+  if (competition === 'Low') return 0.85;
+  if (competition === 'High') return 1.25;
+  return 1.0;
+}
+
 /**
  * Dynamic reaction factor:
  * E_eff = E_industry * shop_elasticity_modifier * K_location * K_role * K_direction * K_season
@@ -194,8 +218,16 @@ export function simulatePriceChange({
     season,
   });
 
-  const sMult = computeSeasonalMultiplier(reaction.profile, item, season, festivalBuff);
-  const mPulse = M_PULSE[dayPulse] ?? 1.0;
+  const areaMults = getAreaDemandMultipliers(shopContext?.location_profile?.area_archetype);
+  const sMult =
+    computeSeasonalMultiplier(reaction.profile, item, season, festivalBuff) *
+    (season === 'Festival' ? areaMults.Festival : 1.0);
+  const mPulse =
+    dayPulse === 'Busy'
+      ? areaMults.Busy
+      : dayPulse === 'Normal'
+        ? areaMults.Normal
+        : M_PULSE[dayPulse] ?? 1.0;
   const qBase = Math.max(0, Number(item.baseline_daily_units) || 0);
   const qCap = item.daily_capacity ? Math.max(1, Number(item.daily_capacity)) : null;
 
@@ -214,7 +246,10 @@ export function simulatePriceChange({
     return -(lostUnits * 0.60 * companionMargin);
   };
 
-  const reactionScale = Math.max(0.3, Math.min(2.0, Number(customerReactionScale) || 1.0));
+  const reactionScale = Math.max(
+    0.3,
+    Math.min(2.0, Number(customerReactionScale) || getBaselineReactionScale(shopContext?.competition))
+  );
   const effectiveE = reaction.eEff * reactionScale;
 
   const profitBand = computeFlexedProfitBand({
@@ -257,60 +292,125 @@ export function simulatePriceChange({
   const walkInEatsOver35Pct =
     walkInBasketLoss > 0 && itemDailyProfitChange > 0 && walkInBasketLoss > 0.35 * itemDailyProfitChange;
 
-  let verdictStatus = 'worth_trying'; // 'worth_trying' | 'risky' | 'bad_call'
-  let verdictLabel = 'Worth Trying';
+  // Zero-Change State Check (when test price equals current price under normal conditions)
+  const isZeroPriceChange =
+    Math.abs(effectiveNewPrice - p0) < 0.01 && season === 'Normal' && dayPulse === 'Normal';
+
+  if (isZeroPriceChange) {
+    return {
+      mode: 'price_change',
+      isZeroChange: true,
+      oldPrice: p0,
+      newPrice: p0,
+      mrpLocked,
+      mrpLimit: item.is_mrp_capped ? mrpLimit : null,
+      isLooseItem,
+      brandedEquivalentPrice,
+      isLooseBrandedCeilingHit: false,
+      cEff,
+      m0,
+      mNew: m0,
+      pctChange: 0,
+      isBelowCost,
+      isExtremeMove: false,
+      confidence,
+      eEff: effectiveE,
+      customerReactionScale: reactionScale,
+      sMult,
+      qBase,
+      qReal: qBase,
+      qRaw: qBase,
+      qCap,
+      capacityHit: false,
+      unmetDemand: 0,
+      helperCheck: null,
+      haloLoss: 0,
+      walkInBasketLoss: 0,
+      itemDailyProfitChange: 0,
+      netDailyProfitChange: 0,
+      netChangeBand: { low: 0, mid: 0, high: 0 },
+      lostUnitsOnHike: 0,
+      qBreakEven: qBase,
+      baselineDailyProfit,
+      profitBand: {
+        qRawMid: qBase,
+        qMid: qBase,
+        qLow: qBase,
+        qHigh: qBase,
+        low: baselineDailyProfit,
+        mid: baselineDailyProfit,
+        high: baselineDailyProfit,
+      },
+      deltaMid: 0,
+      verdictStatus: 'ready',
+      verdictLabel: 'MOVE THE SLIDER TO TEST',
+      verdict: 'Slide left or right to see how your profit changes.',
+      takeaway: 'Slide left or right to test a price cut or price hike.',
+    };
+  }
+
+  let verdictStatus = 'worth_trying'; // 'worth_trying' | 'risky' | 'bad_call' | 'ready'
+  let verdictLabel = 'GOOD IDEA';
   let verdict = '';
   let takeaway = '';
 
   if (isBelowCost) {
     verdictStatus = 'bad_call';
-    verdictLabel = 'Bad Call';
-    verdict = `Selling at ${formatRupeesPlain(effectiveNewPrice)} loses money—your real waste-adjusted cost is ₹${cEff.toFixed(1)}.`;
-    takeaway = `Keep the price above ₹${Math.ceil(cEff + 1)} so every unit adds cash.`;
+    verdictLabel = 'NOT A GOOD IDEA';
+    verdict = `Selling at ${formatRupeesPlain(effectiveNewPrice)} loses money—your real cost after waste is ₹${cEff.toFixed(1)}.`;
+    takeaway = `Keep the price above ₹${Math.ceil(cEff + 1)} so every piece brings cash.`;
   } else if (isLooseBrandedCeilingHit) {
     verdictStatus = 'bad_call';
-    verdictLabel = 'Bad Call';
-    verdict = `At ${formatRupeesPlain(effectiveNewPrice)}, loose stock costs more than branded alternatives (~${formatRupeesPlain(brandedEquivalentPrice)})—customers will prefer branded packs.`;
+    verdictLabel = 'NOT A GOOD IDEA';
+    verdict = `At ${formatRupeesPlain(effectiveNewPrice)}, loose stock costs more than branded packs (~${formatRupeesPlain(brandedEquivalentPrice)}). Buyers will pick the branded pack instead.`;
     takeaway = `Keep loose price well below ${formatRupeesPlain(brandedEquivalentPrice)} (try ${formatRupeesPlain(Math.max(p0, brandedEquivalentPrice - 15))}) so shoppers still pick loose.`;
   } else if (isTrafficDriver && isHike && (netDailyProfitChange <= 0 || netChangeBand.low < 0)) {
     verdictStatus = 'bad_call';
-    verdictLabel = 'Bad Call';
-    verdict = 'Fewer walk-ins cost more on companion items than this price hike earns.';
-    takeaway = `Keep ${item.name} priced near ${formatRupeesPlain(p0)} as a crowd puller and earn profit on companion items.`;
+    verdictLabel = 'NOT A GOOD IDEA';
+    verdict = 'Fewer walk-ins cost more on other items than this price hike earns.';
+    takeaway = `Keep ${item.name} priced near ${formatRupeesPlain(p0)} to bring buyers in for other items.`;
   } else if (netDailyProfitChange > 0 && walkInEatsOver35Pct && isCalibratingOrEstimate) {
     verdictStatus = 'risky';
-    verdictLabel = 'Risky';
-    verdict = `Companion walk-in loss (${formatRupeesPlain(walkInBasketLoss)}/day) eats over a third of the item gain.`;
-    takeaway = `Test a smaller ₹${Math.max(1, Math.round(Math.abs(effectiveNewPrice - p0) / 2))} price step first while DukaanSim finishes learning your shop.`;
+    verdictLabel = 'BE CAREFUL';
+    verdict = `Loss on other items (${formatRupeesPlain(walkInBasketLoss)}/day) eats over a third of this item's gain.`;
+    takeaway = `Try a smaller ₹${Math.max(1, Math.round(Math.abs(effectiveNewPrice - p0) / 2))} step first while DukaanSim learns your shop.`;
   } else if (capacityHit) {
     verdictStatus = netDailyProfitChange > 0 ? 'risky' : 'bad_call';
-    verdictLabel = netDailyProfitChange > 0 ? 'Risky' : 'Bad Call';
-    verdict = `Hits your ${qCap}/day capacity wall—about ${Math.round(unmetDemand)} buyers/day go unserved.`;
+    verdictLabel = netDailyProfitChange > 0 ? 'BE CAREFUL' : 'NOT A GOOD IDEA';
+    verdict = `Hits your ${qCap}/day limit—about ${Math.round(unmetDemand)} buyers/day go away empty-handed.`;
     takeaway =
       helperNetGain > 0
         ? `A ₹${helperWagePerDay}/day helper pays off after ${helperBreakEvenPlates} extra units (+${formatRupeesPlain(helperNetGain)}/day).`
         : `Raise price slightly instead of turning away buyers at the counter.`;
   } else if (netDailyProfitChange > 15) {
     verdictStatus = 'worth_trying';
-    verdictLabel = 'Worth Trying';
-    verdict = `Net profit rises by ~${formatRupeesPlain(netDailyProfitChange)}/day (${formatRupeesPlain(netDailyProfitChange * 30)}/month).`;
+    verdictLabel = 'GOOD IDEA';
+    verdict = `Extra cash rises by ~${formatRupeesPlain(netDailyProfitChange)}/day (${formatRupeesPlain(netDailyProfitChange * 30)}/month).`;
     takeaway = isExtremeMove
-      ? `Test this in smaller ₹${Math.max(1, Math.round(Math.abs(effectiveNewPrice - p0) / 2))} steps first.`
-      : `Apply for 14 days and log sales so DukaanSim learns your buyers.`;
+      ? `Try this in smaller ₹${Math.max(1, Math.round(Math.abs(effectiveNewPrice - p0) / 2))} steps first.`
+      : `Use this price for 14 days and save sales so DukaanSim learns your buyers.`;
   } else if (netDailyProfitChange <= -15) {
     verdictStatus = 'bad_call';
-    verdictLabel = 'Bad Call';
-    verdict = `Net daily profit drops by ~${formatRupeesPlain(Math.abs(netDailyProfitChange))}/day (${formatRupeesPlain(Math.abs(netDailyProfitChange) * 30)}/month).`;
-    takeaway = `Stick to ${formatRupeesPlain(p0)} or test a gentler ₹${Math.max(1, Math.round(Math.abs(effectiveNewPrice - p0) / 2))} move.`;
+    verdictLabel = 'NOT A GOOD IDEA';
+    verdict = `Cash you keep drops by ~${formatRupeesPlain(Math.abs(netDailyProfitChange))}/day (${formatRupeesPlain(Math.abs(netDailyProfitChange) * 30)}/month).`;
+    takeaway = `Stick to ${formatRupeesPlain(p0)} or test a gentler ₹${Math.max(1, Math.round(Math.abs(effectiveNewPrice - p0) / 2))} change.`;
   } else {
     verdictStatus = 'risky';
-    verdictLabel = 'Risky';
-    verdict = `Nearly flat: net profit shifts by only ~${formatRupeesPlain(netDailyProfitChange)}/day.`;
-    takeaway = `Not worth disturbing regular buyers unless matching local rates.`;
+    verdictLabel = 'BE CAREFUL';
+    verdict = `Almost no gain: cash you keep changes by only ~${formatRupeesPlain(netDailyProfitChange)}/day.`;
+    takeaway = `Not worth upsetting regular buyers unless matching nearby shop prices.`;
   }
+
+  const compCount = shopContext?.location_profile?.competitor_count;
+  const highCompLocalNote =
+    shopContext?.competition === 'High' && pctChange >= 0.08
+      ? `${compCount ?? '7+'} nearby ${reaction.profile.shortLabel.toLowerCase()} shops detected within 1 km—big hikes risk losing regulars.`
+      : null;
 
   return {
     mode: 'price_change',
+    isZeroChange: false,
+    highCompLocalNote,
     oldPrice: p0,
     newPrice: effectiveNewPrice,
     mrpLocked,
@@ -677,8 +777,10 @@ export function simulateNewProductLaunch({
   const confidence = getConfidenceProfile(shopContext?.days_active, false);
   const qLow = qEst * (1 - confidence.sigma);
 
-  // Guardrail #7: Q_safe = floor(Q_low * shelf_life_days * 0.85)
-  const qSafe = Math.max(1, Math.floor(qLow * shelfLife * 0.85));
+  // Guardrail #7 + Crowd Density Scaling: Q_safe = floor(Q_low * shelf_life_days * 0.85 * crowd_mult)
+  const densityLabel = shopContext?.location_profile?.density_label || 'Medium Crowd';
+  const crowdBatchMultiplier = getCrowdBatchMultiplier(densityLabel);
+  const qSafe = Math.max(1, Math.floor(qLow * shelfLife * 0.85 * crowdBatchMultiplier));
   const cSmall = cBulk * (1 + premium);
 
   const demandCapExpected = qEst * shelfLife;
@@ -743,6 +845,8 @@ export function simulateNewProductLaunch({
   return {
     mode: 'new_product',
     confidence,
+    densityLabel,
+    crowdBatchMultiplier,
     isNonPerishable,
     qLow,
     qSafe,

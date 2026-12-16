@@ -22,6 +22,7 @@ import {
 import { INDUSTRY_PROFILES } from '../../data/industryProfiles.js';
 import {
   OVERLAP_TIERS,
+  getBaselineReactionScale,
   simulateCombo,
   simulateDiscount,
   simulateNewProductLaunch,
@@ -35,10 +36,10 @@ import { VerdictCard } from './VerdictCard.jsx';
 const MODES = [
   { id: 'price_change', label: 'Change Price', icon: Sliders },
   { id: 'discount', label: 'Clearance Sale', icon: Percent },
-  { id: 'cost_shock', label: 'Cost Went Up', icon: TrendingUp },
+  { id: 'cost_shock', label: 'Supplier Raised Cost', icon: TrendingUp },
   { id: 'new_product', label: 'Add New Item', icon: PackagePlus },
   { id: 'combo', label: 'Make Combo', icon: Gift },
-  { id: 'product_swap', label: 'Replace Item', icon: ArrowRightLeft },
+  { id: 'product_swap', label: 'Swap an Item', icon: ArrowRightLeft },
 ];
 
 const DAY_TYPE_OPTIONS = [
@@ -66,7 +67,9 @@ export function SimulateView({
   // Mode 1: Change Price
   const [newPrice, setNewPrice] = useState(item?.selling_price || 100);
   const [dayType, setDayType] = useState('Normal Week');
-  const [customerReactionScale, setCustomerReactionScale] = useState(1.0);
+  const [customerReactionScale, setCustomerReactionScale] = useState(() =>
+    getBaselineReactionScale(shopContext?.competition),
+  );
   const [season, setSeason] = useState('Normal');
   const [helperWage, setHelperWage] = useState(400);
 
@@ -130,7 +133,7 @@ export function SimulateView({
     const next = catalog.find((i) => i.id === nextId);
     if (!next) return;
     setNewPrice(next.selling_price);
-    setCustomerReactionScale(1.0);
+    setCustomerReactionScale(getBaselineReactionScale(shopContext?.competition));
     setClearUnits(Math.max(10, Math.round(next.baseline_daily_units * 1.5)));
     const bump = Math.max(5, Math.round(next.direct_cost * 0.12));
     setShockCost(Math.round(next.direct_cost + bump));
@@ -211,24 +214,36 @@ export function SimulateView({
     reactionSummaryText = `+${gainPct}% more buyers may come`;
   }
 
-  const priceVerdictBannerStyle =
-    priceSim.verdictStatus === 'bad_call'
+  const priceVerdictBannerStyle = priceSim.isZeroChange
+    ? {
+        box: 'bg-[#FAF9F6] border-[#E7E2DA] text-[#1C1917] dark:bg-[#27231F] dark:border-[#3A332D] dark:text-[#F5F0EB]',
+        pill: 'bg-white border-[#D6CFC7] text-[#57534E] dark:bg-[#1E1B18] dark:border-[#3A332D] dark:text-[#A89F96]',
+        amount: 'text-[#57534E] dark:text-[#A89F96]',
+      }
+    : priceSim.verdictStatus === 'bad_call'
       ? {
-          box: 'bg-rose-50 border-rose-300 text-rose-950',
-          tag: 'text-[#DC2626]',
-          amount: 'text-[#DC2626]',
+          box: 'bg-[#FEF2F2] border-[#EF4444] text-rose-950 dark:bg-[#2B1416] dark:border-[#EF4444]/50 dark:text-[#F87171]',
+          pill: 'bg-white border-[#FECACA] text-[#DC2626] dark:bg-[#1E1B18] dark:border-[#EF4444]/50 dark:text-[#F87171]',
+          amount: 'text-[#DC2626] dark:text-[#F87171]',
         }
       : priceSim.verdictStatus === 'risky'
         ? {
-            box: 'bg-amber-50 border-amber-300 text-amber-950',
-            tag: 'text-[#D97706]',
-            amount: 'text-[#D97706]',
+            box: 'bg-[#FFFBEB] border-[#F59E0B] text-amber-950 dark:bg-[#2A1F10] dark:border-[#F59E0B]/50 dark:text-[#FBBF24]',
+            pill: 'bg-white border-[#FDE68A] text-[#D97706] dark:bg-[#1E1B18] dark:border-[#F59E0B]/50 dark:text-[#FBBF24]',
+            amount: 'text-[#D97706] dark:text-[#FBBF24]',
           }
         : {
-            box: 'bg-emerald-50 border-emerald-200 text-[#1C1917]',
-            tag: 'text-[#059669]',
-            amount: 'text-[#059669]',
+            box: 'bg-[#ECFDF5] border-[#10B981] text-[#1C1917] dark:bg-[#0D281E] dark:border-[#10B981]/50 dark:text-[#F5F0EB]',
+            pill: 'bg-white border-[#A7F3D0] text-[#059669] dark:bg-[#1E1B18] dark:border-[#10B981]/50 dark:text-[#34D399]',
+            amount: 'text-[#059669] dark:text-[#34D399]',
           };
+
+  const accuracyLabel =
+    priceSim.confidence.badge === 'Trained on Your Shop' ? 'Based on your shop' : 'Still learning';
+
+  const weeklyNetLow = Math.round(priceSim.netChangeBand.low * 7);
+  const weeklyNetHigh = Math.round(priceSim.netChangeBand.high * 7);
+  const weeklyNetMid = Math.round(priceSim.netDailyProfitChange * 7);
 
   const discSim = simulateDiscount({
     shopContext,
@@ -289,6 +304,16 @@ export function SimulateView({
 
   return (
     <div className="space-y-5">
+      {/* Page Header */}
+      <div>
+        <h1 className="text-xl sm:text-2xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB] tracking-tight">
+          Test a Change
+        </h1>
+        <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A89F96] mt-0.5">
+          Check if a new price, discount, or item will earn more before trying it in your shop.
+        </p>
+      </div>
+
       {/* 6 Simplified Mode Pills */}
       <div className="flex flex-wrap gap-2">
         {MODES.map((m) => {
@@ -304,8 +329,8 @@ export function SimulateView({
               }}
               className={`inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-bold border transition ${
                 active
-                  ? 'bg-[#EA580C] text-white border-[#EA580C] shadow-xs'
-                  : 'bg-white text-[#57534E] border-[#E7E2DA] hover:bg-[#FFF7ED]'
+                  ? 'bg-[#EA580C] dark:bg-[#F97316] text-white border-[#EA580C] dark:border-[#F97316] shadow-xs'
+                  : 'bg-white dark:bg-[#1E1B18] text-[#57534E] dark:text-[#A89F96] border-[#E7E2DA] dark:border-[#322C27] hover:bg-[#FFF7ED] dark:hover:bg-[#27231F]'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -318,19 +343,23 @@ export function SimulateView({
       {/* MODE 1: CHANGE PRICE */}
       {mode === 'price_change' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left Card: Test Your Move */}
-          <div className="lg:col-span-5 rounded-2xl bg-white p-5 border border-[#E7E2DA] space-y-5">
+          {/* Left Card: Try a New Price */}
+          <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#1E1B18] p-5 border border-[#E7E2DA] dark:border-[#322C27] space-y-5">
             <div className="flex items-center gap-2">
-              <Sliders className="h-4 w-4 text-[#EA580C]" />
-              <h2 className="text-base font-extrabold text-[#1C1917]">Test Your Move</h2>
+              <Sliders className="h-4 w-4 text-[#EA580C] dark:text-[#F97316]" />
+              <h2 className="text-base font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+                Try a New Price
+              </h2>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#57534E] mb-1">Choose Item</label>
+              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                Choose Item
+              </label>
               <select
                 value={item.id}
                 onChange={(e) => handleItemSelect(e.target.value)}
-                className="w-full rounded-xl border border-[#E7E2DA] px-3 py-2 text-sm font-semibold text-[#1C1917] bg-white focus:border-[#EA580C] focus:outline-none"
+                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] px-3 py-2 text-sm font-semibold text-[#1C1917] dark:text-[#F5F0EB] bg-white dark:bg-[#27231F] focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
               >
                 {catalog.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -338,18 +367,18 @@ export function SimulateView({
                   </option>
                 ))}
               </select>
-              <p className="mt-1.5 text-xs text-[#57534E]">
-                Current: <strong className="text-[#1C1917]">{formatINR(item.selling_price)}</strong> · True Cost:{' '}
-                <strong className="text-[#1C1917]">{formatINR(priceSim.cEff, 1)}</strong> · Margin:{' '}
-                <strong className="text-[#059669]">{formatINR(priceSim.m0, 1)}/unit</strong>
+              <p className="mt-1.5 text-xs text-[#57534E] dark:text-[#A89F96]">
+                Current: <strong className="text-[#1C1917] dark:text-[#F5F0EB]">{formatINR(item.selling_price)}</strong> · Real Cost:{' '}
+                <strong className="text-[#1C1917] dark:text-[#F5F0EB]">{formatINR(priceSim.cEff, 1)}</strong> · Profit:{' '}
+                <strong className="text-[#059669] dark:text-[#34D399]">{formatINR(priceSim.m0, 1)}/piece</strong>
               </p>
             </div>
 
             <div>
-              <div className="text-xl sm:text-2xl font-extrabold text-[#1C1917] mb-2.5">
+              <div className="text-xl sm:text-2xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB] mb-2.5">
                 New Price:{' '}
-                <span className="text-[#059669]">{formatINR(priceSim.newPrice)}</span>{' '}
-                <span className="text-sm font-bold text-[#57534E]">
+                <span className="text-[#059669] dark:text-[#34D399]">{formatINR(priceSim.newPrice)}</span>{' '}
+                <span className="text-sm font-bold text-[#57534E] dark:text-[#A89F96]">
                   ({priceSim.newPrice - priceSim.oldPrice >= 0 ? '+' : ''}
                   {formatINR(priceSim.newPrice - priceSim.oldPrice)} /{' '}
                   {priceSim.pctChange >= 0 ? '+' : ''}
@@ -366,11 +395,11 @@ export function SimulateView({
                 style={{ accentColor: '#059669' }}
                 className="w-full accent-[#059669]"
               />
-              <div className="mt-1.5 flex justify-between text-[11px] text-[#78716C]">
+              <div className="mt-1.5 flex justify-between text-[11px] text-[#78716C] dark:text-[#A89F96]">
                 <span>{formatINR(priceMin)}</span>
                 {item.is_mrp_capped && (
-                  <span className="inline-flex items-center gap-1 font-bold text-[#C2410C]">
-                    <Lock className="h-3 w-3" /> MRP Max {formatINR(priceMax)}
+                  <span className="inline-flex items-center gap-1 font-bold text-[#C2410C] dark:text-[#F97316]">
+                    <Lock className="h-3 w-3" /> MRP Limit {formatINR(priceMax)}
                   </span>
                 )}
                 <span>{formatINR(priceMax)}</span>
@@ -378,7 +407,9 @@ export function SimulateView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#57534E] mb-1.5">Day Type</label>
+              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1.5">
+                Day Type
+              </label>
               <div className="grid grid-cols-3 gap-1.5">
                 {DAY_TYPE_OPTIONS.map((opt) => (
                   <button
@@ -387,8 +418,8 @@ export function SimulateView({
                     onClick={() => setDayType(opt.id)}
                     className={`rounded-xl py-2 text-xs font-bold border transition ${
                       dayType === opt.id
-                        ? 'bg-[#EA580C] text-white border-[#EA580C]'
-                        : 'bg-[#FAF9F6] text-[#57534E] border-[#E7E2DA] hover:bg-[#FFF7ED]'
+                        ? 'bg-[#EA580C] dark:bg-[#F97316] text-white border-[#EA580C] dark:border-[#F97316]'
+                        : 'bg-[#FAF9F6] dark:bg-[#27231F] text-[#57534E] dark:text-[#A89F96] border-[#E7E2DA] dark:border-[#3A332D] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27]'
                     }`}
                   >
                     {opt.id}
@@ -399,8 +430,8 @@ export function SimulateView({
 
             {item.daily_capacity && (
               <div>
-                <label className="block text-xs font-semibold text-[#57534E] mb-1">
-                  Temp Helper Daily Wage (₹)
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                  Extra Helper Daily Pay (₹)
                 </label>
                 <input
                   type="number"
@@ -408,40 +439,59 @@ export function SimulateView({
                   step="50"
                   value={helperWage}
                   onChange={(e) => setHelperWage(e.target.value)}
-                  className="w-full rounded-xl border border-[#E7E2DA] px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm"
                 />
               </div>
             )}
           </div>
 
-          {/* Right Card: Simulation Verdict */}
-          <div className="lg:col-span-7 rounded-2xl bg-white p-5 border border-[#E7E2DA] space-y-4">
+          {/* Right Card: Will This Help You? */}
+          <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#1E1B18] p-5 border border-[#E7E2DA] dark:border-[#322C27] space-y-4">
             <div className="flex items-center gap-2">
-              <Lightbulb className="h-4 w-4 text-[#EA580C]" />
-              <h2 className="text-base font-extrabold text-[#1C1917]">Simulation Verdict</h2>
+              <Lightbulb className="h-4 w-4 text-[#EA580C] dark:text-[#F97316]" />
+              <h2 className="text-base font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+                Will This Help You?
+              </h2>
             </div>
 
             {/* Top Highlighted Verdict Banner */}
-            <div className={`rounded-2xl border p-4 space-y-1.5 ${priceVerdictBannerStyle.box}`}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className={`text-xs font-extrabold uppercase tracking-wider ${priceVerdictBannerStyle.tag}`}>
-                  VERDICT: {priceSim.verdictLabel}
-                </span>
-                <span className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${priceVerdictBannerStyle.amount}`}>
-                  {formatSignedINR(priceSim.netDailyProfitChange)}/day
-                  <span className="text-xs font-bold text-[#57534E] ml-1.5">
-                    ({formatSignedINR(priceSim.netDailyProfitChange * 7)}/wk)
-                  </span>
+            <div className={`rounded-2xl border p-4 space-y-2 ${priceVerdictBannerStyle.box}`}>
+              <div>
+                <span
+                  className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${priceVerdictBannerStyle.pill}`}
+                >
+                  {priceSim.isZeroChange ? 'MOVE THE SLIDER TO TEST' : priceSim.verdictLabel}
                 </span>
               </div>
-              <p className="text-sm font-bold">{priceSim.verdict}</p>
+
+              {priceSim.isZeroChange ? (
+                <div>
+                  <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#57534E] dark:text-[#A89F96]">
+                    ₹0 / week
+                  </div>
+                  <div className="text-xs font-medium text-[#78716C] dark:text-[#A89F96] mt-0.5">
+                    Range: ₹0 to ₹0 • Slide left or right to see how your profit changes.
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <div className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${priceVerdictBannerStyle.amount}`}>
+                    {formatSignedINR(weeklyNetLow)} to {formatSignedINR(weeklyNetHigh)}{' '}
+                    <span className="text-sm font-bold text-[#57534E] dark:text-[#A89F96]">/ week</span>
+                  </div>
+                  <div className="text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mt-0.5">
+                    {weeklyNetMid >= 0 ? 'Extra cash in your pocket' : 'Expected change in cash you keep'}
+                  </div>
+                  <p className="text-sm font-bold mt-2">{priceSim.verdict}</p>
+                </div>
+              )}
             </div>
 
-            {/* Customer Reaction Interactive Slider */}
-            <div className="rounded-xl bg-[#FAF9F6] border border-[#E7E2DA] p-3.5 space-y-2">
+            {/* Customer Reaction Interactive Slider (Label Preserved) */}
+            <div className="rounded-xl bg-[#FAF9F6] dark:bg-[#27231F] border border-[#E7E2DA] dark:border-[#3A332D] p-3.5 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[#1C1917]">Customer Reaction</span>
-                <span className="font-bold text-[#C2410C]">{reactionSummaryText}</span>
+                <span className="font-bold text-[#1C1917] dark:text-[#F5F0EB]">Customer Reaction</span>
+                <span className="font-bold text-[#475569] dark:text-[#A89F96]">{reactionSummaryText}</span>
               </div>
               <input
                 type="range"
@@ -451,53 +501,60 @@ export function SimulateView({
                 value={customerReactionScale}
                 onChange={(e) => setCustomerReactionScale(Number(e.target.value))}
                 aria-label="Customer Reaction Slider"
-                className="w-full"
+                style={{ accentColor: '#64748B' }}
+                className="w-full accent-slate-500"
               />
-              <div className="flex justify-between text-[10px] font-medium text-[#78716C]">
-                <span>Loyal buyers</span>
+              <div className="flex justify-between text-[10px] font-medium text-[#78716C] dark:text-[#A89F96]">
+                <span>Buyers stay</span>
                 <span>Normal</span>
-                <span>Quick to switch</span>
+                <span>Buyers switch easily</span>
               </div>
             </div>
 
             {/* Single Compact Guardrail Note (never repeated) */}
             {(priceSim.mrpLocked ||
               priceSim.isExtremeMove ||
+              priceSim.highCompLocalNote ||
               (priceSim.walkInBasketLoss > 0 && !priceSim.isLooseBrandedCeilingHit) ||
               (priceSim.capacityHit && priceSim.helperCheck)) && (
-              <div className="rounded-xl bg-[#FFF7ED] border border-[#E7E2DA] px-3.5 py-2.5 text-xs text-[#57534E] space-y-1">
+              <div className="rounded-xl bg-[#FFF7ED] dark:bg-[#2A1F10] border border-[#E7E2DA] dark:border-[#F59E0B]/40 px-3.5 py-2.5 text-xs text-[#57534E] dark:text-[#FBBF24] space-y-1">
+                {priceSim.highCompLocalNote && (
+                  <div className="font-semibold text-[#C2410C] dark:text-[#F97316]">
+                    {priceSim.highCompLocalNote}
+                  </div>
+                )}
                 {priceSim.mrpLocked && (
                   <div className="flex items-center gap-1.5">
-                    <Lock className="h-3.5 w-3.5 text-[#EA580C] shrink-0" />
+                    <Lock className="h-3.5 w-3.5 text-[#EA580C] dark:text-[#F97316] shrink-0" />
                     <span>Price capped at printed MRP ({formatINR(priceSim.mrpLimit)}).</span>
                   </div>
                 )}
                 {priceSim.isExtremeMove && (
                   <div className="flex items-center gap-1.5">
-                    <AlertTriangle className="h-3.5 w-3.5 text-[#D97706] shrink-0" />
-                    <span>Big jump (&gt;25%)—consider testing in smaller steps.</span>
+                    <AlertTriangle className="h-3.5 w-3.5 text-[#D97706] dark:text-[#FBBF24] shrink-0" />
+                    <span>Big jump (&gt;25%)—try a smaller change first.</span>
                   </div>
                 )}
                 {priceSim.walkInBasketLoss > 0 && !priceSim.isLooseBrandedCeilingHit && (
                   <div>
-                    <strong>Walk-In Basket Impact:</strong> Item gain {formatSignedINR(priceSim.itemDailyProfitChange)}/day minus{' '}
-                    <strong>{formatINR(priceSim.walkInBasketLoss)}/day</strong> companion loss ={' '}
-                    <strong>{formatSignedINR(priceSim.netDailyProfitChange)}/day net</strong>.
+                    <strong>Loss on Other Items:</strong> Fewer buyers coming in also cuts ~
+                    <strong>{formatINR(priceSim.walkInBasketLoss)}/day</strong> from other items they buy.
                   </div>
                 )}
                 {priceSim.capacityHit && priceSim.helperCheck && (
                   <div>
-                    <strong>Capacity ({priceSim.qCap}/day):</strong> A ₹{priceSim.helperCheck.helperWagePerDay}/day helper breaks even at{' '}
+                    <strong>Daily limit ({priceSim.qCap}/day):</strong> A ₹{priceSim.helperCheck.helperWagePerDay}/day helper pays off after{' '}
                     <strong>{priceSim.helperCheck.helperBreakEvenPlates} extra units</strong>.
                   </div>
                 )}
               </div>
             )}
 
-            {/* Action Row: Apply New Price + Reset */}
+            {/* Action Row: Use New Price + Reset */}
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
+                disabled={priceSim.isZeroChange}
                 onClick={() =>
                   triggerApply({
                     mode: 'price_change',
@@ -514,13 +571,15 @@ export function SimulateView({
                   })
                 }
                 className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white transition ${
-                  appliedTag === 'price_change'
-                    ? 'bg-[#059669]'
-                    : 'bg-[#8B3A2B] hover:bg-[#732E21]'
+                  priceSim.isZeroChange
+                    ? 'bg-[#8B3A2B]/40 dark:bg-[#A84432]/40 cursor-not-allowed'
+                    : appliedTag === 'price_change'
+                      ? 'bg-[#059669]'
+                      : 'bg-[#8B3A2B] hover:bg-[#732E21] dark:bg-[#A84432] dark:hover:bg-[#BD503C]'
                 }`}
               >
                 <CheckCircle2 className="h-4 w-4" />
-                {appliedTag === 'price_change' ? 'Applied to Shop!' : 'Apply New Price'}
+                {appliedTag === 'price_change' ? 'Applied to Shop!' : 'Use New Price'}
               </button>
 
               <button
@@ -528,10 +587,10 @@ export function SimulateView({
                 onClick={() => {
                   setNewPrice(item.selling_price);
                   setDayType('Normal Week');
-                  setCustomerReactionScale(1.0);
+                  setCustomerReactionScale(getBaselineReactionScale(shopContext?.competition));
                   setAppliedTag('');
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E2DA] bg-white px-4 py-2.5 text-xs font-bold text-[#57534E] hover:bg-[#FAF9F6]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] px-4 py-2.5 text-xs font-bold text-[#57534E] dark:text-[#A89F96] hover:bg-[#FAF9F6] dark:hover:bg-[#322C27]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reset
@@ -540,33 +599,49 @@ export function SimulateView({
 
             {/* 3 Mini Summary Boxes */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-              <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3.5">
-                <div className="text-[11px] font-semibold text-[#059669]">Break-Even Sales</div>
-                <div className="mt-1 text-lg font-extrabold text-[#1C1917]">
-                  {formatUnits(priceSim.qBreakEven)} units/day
+              <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 dark:bg-[#0D281E] dark:border-[#10B981]/50 p-3.5">
+                <div className="text-[11px] font-semibold text-[#059669] dark:text-[#34D399]">
+                  Min. Sales Needed
                 </div>
-                <div className="text-[11px] text-[#57534E]">
-                  Now: {item.baseline_daily_units} units/day
+                <div className="mt-1 text-base font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+                  Sell {formatUnits(priceSim.qBreakEven)}/day to earn the same
                 </div>
-              </div>
-
-              <div className="rounded-xl bg-white border border-[#E7E2DA] p-3.5">
-                <div className="text-[11px] font-semibold text-[#57534E]">Est. Weekly Profit</div>
-                <div className={`mt-1 text-lg font-extrabold ${priceSim.netDailyProfitChange >= 0 ? 'text-[#059669]' : 'text-[#DC2626]'}`}>
-                  {formatSignedINR(priceSim.netDailyProfitChange * 7)}/wk
-                </div>
-                <div className="text-[11px] text-[#78716C]">
-                  {formatSignedINR(priceSim.netChangeBand.low * 7)} to {formatSignedINR(priceSim.netChangeBand.high * 7)}
+                <div className="text-[11px] text-[#57534E] dark:text-[#A89F96] mt-0.5">
+                  Now: {item.baseline_daily_units}/day
                 </div>
               </div>
 
-              <div className="rounded-xl bg-white border border-[#E7E2DA] p-3.5">
-                <div className="text-[11px] font-semibold text-[#57534E]">Shop Learning</div>
-                <div className="mt-1 text-lg font-extrabold text-[#1C1917]">
-                  {shopContext.days_active} days
+              <div className="rounded-xl bg-white dark:bg-[#27231F] border border-[#E7E2DA] dark:border-[#3A332D] p-3.5">
+                <div className="text-[11px] font-semibold text-[#57534E] dark:text-[#A89F96]">
+                  Extra Cash / Week
                 </div>
-                <div className="text-[11px] text-[#C2410C] font-semibold">
-                  {priceSim.confidence.badge}
+                <div
+                  className={`mt-1 text-lg font-extrabold ${
+                    priceSim.isZeroChange
+                      ? 'text-[#57534E] dark:text-[#A89F96]'
+                      : weeklyNetMid >= 0
+                        ? 'text-[#059669] dark:text-[#34D399]'
+                        : 'text-[#DC2626] dark:text-[#F87171]'
+                  }`}
+                >
+                  {priceSim.isZeroChange ? '₹0/wk' : `${formatSignedINR(weeklyNetMid)}/wk`}
+                </div>
+                <div className="text-[11px] text-[#78716C] dark:text-[#A89F96]">
+                  {priceSim.isZeroChange
+                    ? 'Range: ₹0 to ₹0'
+                    : `${formatSignedINR(weeklyNetLow)} to ${formatSignedINR(weeklyNetHigh)}`}
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-white dark:bg-[#27231F] border border-[#E7E2DA] dark:border-[#3A332D] p-3.5">
+                <div className="text-[11px] font-semibold text-[#57534E] dark:text-[#A89F96]">
+                  Accuracy
+                </div>
+                <div className="mt-1 text-base font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+                  {accuracyLabel}
+                </div>
+                <div className="text-[11px] text-[#C2410C] dark:text-[#F97316] font-semibold mt-0.5">
+                  {shopContext.days_active} days saved
                 </div>
               </div>
             </div>
@@ -577,38 +652,39 @@ export function SimulateView({
       {/* MODE 2: DISCOUNT / CLEARANCE */}
       {mode === 'discount' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-5 rounded-2xl bg-white p-5 border border-[#E7E2DA] space-y-4 h-fit">
+          <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#1E1B18] p-5 border border-[#E7E2DA] dark:border-[#322C27] space-y-4 h-fit">
+            <h2 className="text-base font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">Try a Discount</h2>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setDiscIntent('grow_regular')}
                 className={`rounded-xl p-3 text-left border ${
                   discIntent === 'grow_regular'
-                    ? 'bg-[#EA580C] text-white border-[#EA580C]'
-                    : 'bg-[#FAF9F6] text-[#57534E] border-[#E7E2DA] hover:bg-[#FFF7ED]'
+                    ? 'bg-[#EA580C] dark:bg-[#F97316] text-white border-[#EA580C] dark:border-[#F97316]'
+                    : 'bg-[#FAF9F6] dark:bg-[#27231F] text-[#57534E] dark:text-[#A89F96] border-[#E7E2DA] dark:border-[#3A332D] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27]'
                 }`}
               >
-                <div className="text-xs font-bold">Grow Regular Sales</div>
+                <div className="text-xs font-bold">Sell More Every Day</div>
               </button>
               <button
                 type="button"
                 onClick={() => setDiscIntent('clear_stock')}
                 className={`rounded-xl p-3 text-left border ${
                   discIntent === 'clear_stock'
-                    ? 'bg-[#EA580C] text-white border-[#EA580C]'
-                    : 'bg-[#FAF9F6] text-[#57534E] border-[#E7E2DA] hover:bg-[#FFF7ED]'
+                    ? 'bg-[#EA580C] dark:bg-[#F97316] text-white border-[#EA580C] dark:border-[#F97316]'
+                    : 'bg-[#FAF9F6] dark:bg-[#27231F] text-[#57534E] dark:text-[#A89F96] border-[#E7E2DA] dark:border-[#3A332D] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27]'
                 }`}
               >
-                <div className="text-xs font-bold">Clear Expiring / Old Stock</div>
+                <div className="text-xs font-bold">Clear Old / Expiring Stock</div>
               </button>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Item</label>
+              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Item</label>
               <select
                 value={item.id}
                 onChange={(e) => handleItemSelect(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white"
+                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] px-3 py-2 text-sm bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
               >
                 {catalog.map((c) => (
                   <option key={c.id} value={c.id}>{c.name} ({formatINR(c.selling_price)})</option>
@@ -617,9 +693,9 @@ export function SimulateView({
             </div>
 
             <div>
-              <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+              <div className="flex justify-between text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
                 <span>Discount</span>
-                <span className="text-orange-700 font-bold">{discountPct}% off ({formatINR(discSim.newPrice)})</span>
+                <span className="text-[#C2410C] dark:text-[#F97316] font-bold">{discountPct}% off ({formatINR(discSim.newPrice)})</span>
               </div>
               <input
                 type="range"
@@ -633,13 +709,13 @@ export function SimulateView({
 
             {discIntent === 'clear_stock' && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Old / Expiring Units</label>
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Old / Expiring Units</label>
                 <input
                   type="number"
                   min="1"
                   value={clearUnits}
                   onChange={(e) => setClearUnits(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm"
                 />
               </div>
             )}
@@ -651,7 +727,7 @@ export function SimulateView({
               verdict={discSim.verdict}
               takeaway={discSim.takeaway}
               profitBand={discSim.profitBand}
-              bandLabel={discIntent === 'clear_stock' ? 'Cash Recovered vs ₹0 Spoilage Loss' : 'Likely Daily Item Profit'}
+              bandLabel={discIntent === 'clear_stock' ? 'Cash You Save vs ₹0 Spoiled Loss' : 'Extra cash per day'}
               bandSuffix={discIntent === 'clear_stock' ? ' cash' : '/day'}
               appliedLabel={appliedTag === 'discount'}
               onApply={() =>
@@ -672,27 +748,27 @@ export function SimulateView({
             />
 
             {discIntent === 'grow_regular' && discSim.isPriceWarRisk && discSim.priceWarSplit && (
-              <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-2.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-900">
-                  <ShieldAlert className="h-4 w-4 text-rose-600" />
-                  Crowded Market Split Outcome
+              <div className="rounded-2xl border border-rose-200 bg-rose-50/70 dark:border-[#EF4444]/50 dark:bg-[#2B1416] p-4 space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-900 dark:text-[#F87171]">
+                  <ShieldAlert className="h-4 w-4 text-rose-600 dark:text-[#F87171]" />
+                  What If Nearby Shops Copy Your Discount?
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-white p-3.5 border border-slate-200">
-                    <div className="text-xs font-bold text-slate-800">{discSim.priceWarSplit.ignore.label}</div>
-                    <div className="mt-1 text-xl font-extrabold text-slate-900">
+                  <div className="rounded-xl bg-white dark:bg-[#1E1B18] p-3.5 border border-[#E7E2DA] dark:border-[#322C27]">
+                    <div className="text-xs font-bold text-[#1C1917] dark:text-[#F5F0EB]">{discSim.priceWarSplit.ignore.label}</div>
+                    <div className="mt-1 text-xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
                       {formatINR(discSim.priceWarSplit.ignore.profitBand.mid)}/d
                     </div>
-                    <div className="text-xs text-slate-600">
+                    <div className="text-xs text-[#57534E] dark:text-[#A89F96]">
                       {formatSignedINR(discSim.priceWarSplit.ignore.deltaMid)}/day ({formatUnits(discSim.priceWarSplit.ignore.units)} sold)
                     </div>
                   </div>
-                  <div className="rounded-xl bg-white p-3.5 border border-rose-200">
-                    <div className="text-xs font-bold text-rose-900">{discSim.priceWarSplit.match.label}</div>
-                    <div className="mt-1 text-xl font-extrabold text-rose-700">
+                  <div className="rounded-xl bg-white dark:bg-[#1E1B18] p-3.5 border border-rose-200 dark:border-[#EF4444]/50">
+                    <div className="text-xs font-bold text-rose-900 dark:text-[#F87171]">{discSim.priceWarSplit.match.label}</div>
+                    <div className="mt-1 text-xl font-extrabold text-rose-700 dark:text-[#F87171]">
                       {formatINR(discSim.priceWarSplit.match.profitBand.mid)}/d
                     </div>
-                    <div className="text-xs text-rose-700">
+                    <div className="text-xs text-rose-700 dark:text-[#F87171]">
                       {formatSignedINR(discSim.priceWarSplit.match.deltaMid)}/day ({formatUnits(discSim.priceWarSplit.match.units)} sold)
                     </div>
                   </div>
@@ -706,13 +782,14 @@ export function SimulateView({
       {/* MODE 3: SUPPLIER COST HIKE */}
       {mode === 'cost_shock' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-5 rounded-2xl bg-white p-5 border border-slate-200 space-y-4 h-fit">
+          <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#1E1B18] p-5 border border-[#E7E2DA] dark:border-[#322C27] space-y-4 h-fit">
+            <h2 className="text-base font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">When Supplier Raises Cost</h2>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Item</label>
+              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Item</label>
               <select
                 value={item.id}
                 onChange={(e) => handleItemSelect(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white"
+                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] px-3 py-2 text-sm bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB]"
               >
                 {catalog.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -724,23 +801,23 @@ export function SimulateView({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">New Supplier Cost (₹)</label>
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">New Supplier Cost (₹)</label>
                 <input
                   type="number"
                   min="1"
                   value={shockCost}
                   onChange={(e) => setShockCost(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Pass On to Buyer (₹)</label>
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Add to Buyer Price (₹)</label>
                 <input
                   type="number"
                   min="0"
                   value={passOnRupees}
                   onChange={(e) => setPassOnRupees(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm"
                 />
               </div>
             </div>
@@ -753,8 +830,8 @@ export function SimulateView({
                   onClick={() => setSeason(s)}
                   className={`rounded-xl py-2 text-xs font-bold border ${
                     season === s
-                      ? 'bg-[#EA580C] text-white border-[#EA580C]'
-                      : 'bg-[#FAF9F6] text-[#57534E] border-[#E7E2DA] hover:bg-[#FFF7ED]'
+                      ? 'bg-[#EA580C] dark:bg-[#F97316] text-white border-[#EA580C] dark:border-[#F97316]'
+                      : 'bg-[#FAF9F6] dark:bg-[#27231F] text-[#57534E] dark:text-[#A89F96] border-[#E7E2DA] dark:border-[#3A332D] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27]'
                   }`}
                 >
                   {s}
@@ -791,23 +868,23 @@ export function SimulateView({
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className={`rounded-2xl p-4 border ${shockSim.winner === 'absorb' ? 'bg-emerald-50 border-emerald-300' : 'bg-white border-slate-200'}`}>
-                <div className="text-xs font-bold text-slate-800">Option A: Absorb Hike (Keep {formatINR(shockSim.absorb.price)})</div>
-                <div className="mt-1 text-2xl font-extrabold text-slate-900">
+              <div className={`rounded-2xl p-4 border ${shockSim.winner === 'absorb' ? 'bg-emerald-50 border-emerald-300 dark:bg-[#0D281E] dark:border-[#10B981]/50' : 'bg-white border-[#E7E2DA] dark:bg-[#1E1B18] dark:border-[#322C27]'}`}>
+                <div className="text-xs font-bold text-[#1C1917] dark:text-[#F5F0EB]">Option A: Keep Price Same ({formatINR(shockSim.absorb.price)})</div>
+                <div className="mt-1 text-2xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
                   {formatINR(shockSim.absorb.profitBand.mid)}/d
                 </div>
-                <div className="text-xs text-slate-600 mt-1">
-                  Margin: {formatINR(shockSim.absorb.unitMargin, 1)}/pc · {formatUnits(shockSim.absorb.units)}/d
+                <div className="text-xs text-[#57534E] dark:text-[#A89F96] mt-1">
+                  Profit: {formatINR(shockSim.absorb.unitMargin, 1)}/pc · {formatUnits(shockSim.absorb.units)}/d
                 </div>
               </div>
 
-              <div className={`rounded-2xl p-4 border ${shockSim.winner === 'pass_on' ? 'bg-emerald-50 border-emerald-300' : 'bg-white border-slate-200'}`}>
-                <div className="text-xs font-bold text-slate-800">Option B: Pass On (Sell at {formatINR(shockSim.passOn.price)})</div>
-                <div className="mt-1 text-2xl font-extrabold text-slate-900">
+              <div className={`rounded-2xl p-4 border ${shockSim.winner === 'pass_on' ? 'bg-emerald-50 border-emerald-300 dark:bg-[#0D281E] dark:border-[#10B981]/50' : 'bg-white border-[#E7E2DA] dark:bg-[#1E1B18] dark:border-[#322C27]'}`}>
+                <div className="text-xs font-bold text-[#1C1917] dark:text-[#F5F0EB]">Option B: Raise Price ({formatINR(shockSim.passOn.price)})</div>
+                <div className="mt-1 text-2xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
                   {formatINR(shockSim.passOn.profitBand.mid)}/d
                 </div>
-                <div className="text-xs text-slate-600 mt-1">
-                  Margin: {formatINR(shockSim.passOn.unitMargin, 1)}/pc · {formatUnits(shockSim.passOn.units)}/d
+                <div className="text-xs text-[#57534E] dark:text-[#A89F96] mt-1">
+                  Profit: {formatINR(shockSim.passOn.unitMargin, 1)}/pc · {formatUnits(shockSim.passOn.units)}/d
                 </div>
               </div>
             </div>
@@ -818,9 +895,10 @@ export function SimulateView({
       {/* MODE 4: NEW PRODUCT LAUNCH */}
       {mode === 'new_product' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-5 rounded-2xl bg-white p-5 border border-slate-200 space-y-4 h-fit">
-            <label className="flex items-center justify-between rounded-xl border border-slate-200 p-3 cursor-pointer">
-              <span className="text-xs font-bold text-slate-800">Non-Perishable / Long Shelf Life</span>
+          <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#1E1B18] p-5 border border-[#E7E2DA] dark:border-[#322C27] space-y-4 h-fit">
+            <h2 className="text-base font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">Add New Item</h2>
+            <label className="flex items-center justify-between rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-[#FAF9F6] dark:bg-[#27231F] p-3 cursor-pointer">
+              <span className="text-xs font-bold text-[#1C1917] dark:text-[#F5F0EB]">Does not expire / Long shelf life</span>
               <input
                 type="checkbox"
                 checked={isNonPerishable}
@@ -829,45 +907,45 @@ export function SimulateView({
                   setIsNonPerishable(checked);
                   if (checked && Number(newProdShelfLife) < 90) setNewProdShelfLife(180);
                 }}
-                className="h-4 w-4 accent-orange-600"
+                className="h-4 w-4 accent-[#EA580C] dark:accent-[#F97316]"
               />
             </label>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Selling Price (₹)</label>
-                <input type="number" min="1" value={newProdPrice} onChange={(e) => setNewProdPrice(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Selling Price (₹)</label>
+                <input type="number" min="1" value={newProdPrice} onChange={(e) => setNewProdPrice(e.target.value)} className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Bulk Unit Cost (₹)</label>
-                <input type="number" min="1" value={newProdBulkCost} onChange={(e) => setNewProdBulkCost(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Est. Daily Sales</label>
-                <input type="number" min="0.5" step="0.5" value={newProdDaily} onChange={(e) => setNewProdDaily(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Planned Bulk Qty</label>
-                <input type="number" min="1" value={newProdBulkQty} onChange={(e) => setNewProdBulkQty(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Bulk Buying Cost (₹)</label>
+                <input type="number" min="1" value={newProdBulkCost} onChange={(e) => setNewProdBulkCost(e.target.value)} className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm" />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Shelf Life (Days)</label>
-                <input type="number" min="1" value={newProdShelfLife} onChange={(e) => setNewProdShelfLife(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Expected Daily Sales</label>
+                <input type="number" min="0.5" step="0.5" value={newProdDaily} onChange={(e) => setNewProdDaily(e.target.value)} className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Spoilage %</label>
-                <input type="number" min="0" max="50" value={newProdSpoilage} onChange={(e) => setNewProdSpoilage(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Bulk Order Qty</label>
+                <input type="number" min="1" value={newProdBulkQty} onChange={(e) => setNewProdBulkQty(e.target.value)} className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Shelf Life (Days)</label>
+                <input type="number" min="1" value={newProdShelfLife} onChange={(e) => setNewProdShelfLife(e.target.value)} className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Expected Waste %</label>
+                <input type="number" min="0" max="50" value={newProdSpoilage} onChange={(e) => setNewProdSpoilage(e.target.value)} className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm" />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Small-Order Extra Cost</label>
+              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1.5">Small-Order Extra Cost</label>
               <div className="grid grid-cols-3 gap-1.5">
                 {[6, 8, 10].map((pct) => (
                   <button
@@ -876,8 +954,8 @@ export function SimulateView({
                     onClick={() => setSmallPremiumPct(pct)}
                     className={`rounded-xl py-1.5 text-xs font-bold border ${
                       smallPremiumPct === pct
-                        ? 'bg-[#EA580C] text-white border-[#EA580C]'
-                        : 'bg-[#FAF9F6] text-[#57534E] border-[#E7E2DA] hover:bg-[#FFF7ED]'
+                        ? 'bg-[#EA580C] dark:bg-[#F97316] text-white border-[#EA580C] dark:border-[#F97316]'
+                        : 'bg-[#FAF9F6] dark:bg-[#27231F] text-[#57534E] dark:text-[#A89F96] border-[#E7E2DA] dark:border-[#3A332D] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27]'
                     }`}
                   >
                     +{pct}%
@@ -893,48 +971,50 @@ export function SimulateView({
               verdict={launchSim.verdict}
               takeaway={launchSim.takeaway}
               profitBand={launchSim.profitBand}
-              bandLabel="Safe Trial Batch Profit Range"
+              bandLabel="Safe Trial Order Profit Range"
               bandSuffix=" total"
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5">
-                <div className="text-[11px] font-semibold text-emerald-800">Safe Trial Batch</div>
-                <div className="mt-1 text-xl font-extrabold text-emerald-700">{launchSim.qSafe} units</div>
-                <div className="text-[11px] text-emerald-700">Cash: {formatINR(launchSim.safeBatch.cashNeeded)}</div>
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 dark:bg-[#0D281E] dark:border-[#10B981]/50 p-3.5">
+                <div className="text-[11px] font-semibold text-emerald-800 dark:text-[#34D399]">Safe Trial Order</div>
+                <div className="mt-1 text-xl font-extrabold text-emerald-700 dark:text-[#34D399]">{launchSim.qSafe} units</div>
+                <div className="text-[11px] text-emerald-700 dark:text-[#34D399]">
+                  Cash: {formatINR(launchSim.safeBatch.cashNeeded)} · {launchSim.crowdBatchMultiplier}x
+                </div>
               </div>
 
-              <div className="rounded-2xl bg-white border border-slate-200 p-3.5">
-                <div className="text-[11px] text-slate-500">Planned Bulk Profit</div>
-                <div className="mt-1 text-xl font-extrabold text-slate-900">
+              <div className="rounded-2xl bg-white dark:bg-[#1E1B18] border border-[#E7E2DA] dark:border-[#322C27] p-3.5">
+                <div className="text-[11px] text-[#57534E] dark:text-[#A89F96]">Planned Bulk Profit</div>
+                <div className="mt-1 text-xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
                   {formatSignedINR(launchSim.bulkOrder.expectedProfit)}
                 </div>
-                <div className="text-[11px] text-slate-500">Cash locked: {formatINR(launchSim.bulkOrder.cashNeeded)}</div>
+                <div className="text-[11px] text-[#78716C] dark:text-[#A89F96]">Cash tied up: {formatINR(launchSim.bulkOrder.cashNeeded)}</div>
               </div>
 
-              <div className="rounded-2xl bg-[#FFF7ED] border border-[#FDBA74] text-[#1C1917] p-3.5">
-                <div className="text-[11px] font-semibold text-[#C2410C]">Max Worth-It Unit Cost</div>
+              <div className="rounded-2xl bg-[#FFF7ED] dark:bg-[#2A1F10] border border-[#FDBA74] dark:border-[#F59E0B]/50 text-[#1C1917] dark:text-[#F5F0EB] p-3.5">
+                <div className="text-[11px] font-semibold text-[#C2410C] dark:text-[#FBBF24]">Max Worth-It Cost</div>
                 <div className="mt-1 text-xl font-extrabold">{formatINR(launchSim.cLimit, 1)}</div>
-                <div className="text-[11px] text-[#57534E]">Small batch: {formatINR(launchSim.cSmall, 1)}</div>
+                <div className="text-[11px] text-[#57534E] dark:text-[#A89F96]">Small order: {formatINR(launchSim.cSmall, 1)}</div>
               </div>
             </div>
 
             {launchSim.triggersCashLockCeiling && launchSim.cashLockComparison && (
-              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-amber-950">
-                  <Wallet className="h-4 w-4 text-amber-700" />
-                  60-Day Cash-Lock Alert ({Math.round(launchSim.paybackDays)} days payback)
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:border-[#F59E0B]/50 dark:bg-[#2A1F10] p-4 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-950 dark:text-[#FBBF24]">
+                  <Wallet className="h-4 w-4 text-amber-700 dark:text-[#FBBF24]" />
+                  60-Day Cash-Stuck Alert ({Math.round(launchSim.paybackDays)} days to recover cash)
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-xl bg-white p-3 border border-amber-200">
-                    <div className="text-slate-500">Bulk Monthly Return / ₹1,000</div>
-                    <div className="text-lg font-extrabold text-slate-900">
+                  <div className="rounded-xl bg-white dark:bg-[#1E1B18] p-3 border border-amber-200 dark:border-[#322C27]">
+                    <div className="text-[#57534E] dark:text-[#A89F96]">Bulk Monthly Return / ₹1,000</div>
+                    <div className="text-lg font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
                       {formatINR(launchSim.cashLockComparison.bulkReturnPer1000)}
                     </div>
                   </div>
-                  <div className="rounded-xl bg-emerald-50 p-3 border border-emerald-200">
-                    <div className="text-emerald-800">60-Day Batch Return / ₹1,000</div>
-                    <div className="text-lg font-extrabold text-emerald-700">
+                  <div className="rounded-xl bg-emerald-50 dark:bg-[#0D281E] p-3 border border-emerald-200 dark:border-[#10B981]/50">
+                    <div className="text-emerald-800 dark:text-[#34D399]">60-Day Batch Return / ₹1,000</div>
+                    <div className="text-lg font-extrabold text-emerald-700 dark:text-[#34D399]">
                       {formatINR(launchSim.cashLockComparison.batch60ReturnPer1000)}
                     </div>
                   </div>
@@ -948,18 +1028,18 @@ export function SimulateView({
       {/* MODE 5: MULTI-ITEM COMBO / BUNDLE */}
       {mode === 'combo' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-5 rounded-2xl bg-white p-5 border border-slate-200 space-y-4 h-fit">
+          <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#1E1B18] p-5 border border-[#E7E2DA] dark:border-[#322C27] space-y-4 h-fit">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">
-                Build Your Combo ({comboRows.length} Items)
-              </h3>
+              <h2 className="text-base font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+                Try a Combo ({comboRows.length} Items)
+              </h2>
               <button
                 type="button"
                 onClick={handleAddComboRow}
-                className="inline-flex items-center gap-1 rounded-xl bg-[#8B3A2B] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#732E21]"
+                className="inline-flex items-center gap-1 rounded-xl bg-[#8B3A2B] hover:bg-[#732E21] dark:bg-[#A84432] dark:hover:bg-[#BD503C] px-3 py-1.5 text-xs font-bold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Add Item to Combo
+                Add Item
               </button>
             </div>
 
@@ -967,15 +1047,15 @@ export function SimulateView({
               {comboRows.map((row, idx) => (
                 <div
                   key={row.rowId}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 space-y-2"
+                  className="rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-[#FAF9F6] dark:bg-[#27231F] p-2.5 space-y-2"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold text-slate-400 w-4">#{idx + 1}</span>
+                    <span className="text-[11px] font-bold text-[#78716C] dark:text-[#A89F96] w-4">#{idx + 1}</span>
                     <select
                       aria-label={`Combo item ${idx + 1}`}
                       value={row.itemId}
                       onChange={(e) => handleUpdateComboRow(row.rowId, { itemId: e.target.value })}
-                      className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"
+                      className="flex-1 rounded-lg border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#1E1B18] px-2.5 py-1.5 text-xs font-semibold text-[#1C1917] dark:text-[#F5F0EB]"
                     >
                       {catalog.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -988,7 +1068,7 @@ export function SimulateView({
                         type="button"
                         aria-label={`Remove combo item ${idx + 1}`}
                         onClick={() => handleRemoveComboRow(row.rowId)}
-                        className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 hover:text-rose-700"
+                        className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-[#2B1416]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -996,8 +1076,8 @@ export function SimulateView({
                   </div>
 
                   <div className="flex items-center justify-between pl-6">
-                    <span className="text-[11px] font-medium text-slate-500">Quantity</span>
-                    <div className="inline-flex rounded-lg border border-slate-200 bg-white overflow-hidden">
+                    <span className="text-[11px] font-medium text-[#57534E] dark:text-[#A89F96]">Quantity</span>
+                    <div className="inline-flex rounded-lg border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#1E1B18] overflow-hidden">
                       {[1, 2, 3].map((q) => (
                         <button
                           key={q}
@@ -1005,8 +1085,8 @@ export function SimulateView({
                           onClick={() => handleUpdateComboRow(row.rowId, { qty: q })}
                           className={`px-2.5 py-1 text-[11px] font-bold transition ${
                             row.qty === q
-                              ? 'bg-[#EA580C] text-white'
-                              : 'text-[#57534E] hover:bg-[#FAF9F6]'
+                              ? 'bg-[#EA580C] dark:bg-[#F97316] text-white'
+                              : 'text-[#57534E] dark:text-[#A89F96] hover:bg-[#FAF9F6] dark:hover:bg-[#322C27]'
                           }`}
                         >
                           {q}x
@@ -1020,11 +1100,11 @@ export function SimulateView({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                <div className="flex justify-between text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
                   <span>Combo Price (₹)</span>
                   {comboSim.guardrails.hasMrpCap && (
-                    <span className="inline-flex items-center gap-0.5 text-[10px] text-slate-500">
-                      <Lock className="h-2.5 w-2.5 text-orange-600" /> Max {formatINR(comboSim.guardrails.mrpCeiling)}
+                    <span className="inline-flex items-center gap-0.5 text-[10px] text-[#78716C] dark:text-[#A89F96]">
+                      <Lock className="h-2.5 w-2.5 text-[#EA580C]" /> Max {formatINR(comboSim.guardrails.mrpCeiling)}
                     </span>
                   )}
                 </div>
@@ -1037,13 +1117,13 @@ export function SimulateView({
                     setComboPriceEdited(true);
                     setComboPrice(e.target.value);
                   }}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold"
+                  className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm font-bold"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Special Gift Box / Hamper (₹)
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                  Gift Box / Tray Cost (₹)
                 </label>
                 <input
                   type="number"
@@ -1053,26 +1133,26 @@ export function SimulateView({
                     setBoxCostEdited(true);
                     setExtraBoxCost(e.target.value);
                   }}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-sm"
                 />
               </div>
             </div>
 
             {/* Live Summary Strip */}
-            <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#FAF9F6] border border-[#E7E2DA] text-[#1C1917] p-3 text-center">
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#FAF9F6] dark:bg-[#27231F] border border-[#E7E2DA] dark:border-[#3A332D] text-[#1C1917] dark:text-[#F5F0EB] p-3 text-center">
               <div>
-                <div className="text-[10px] font-semibold text-[#78716C]">Separate Total</div>
+                <div className="text-[10px] font-semibold text-[#78716C] dark:text-[#A89F96]">Separate Total</div>
                 <div className="text-sm font-extrabold">{formatINR(comboSim.individualTotalPrice)}</div>
               </div>
               <div>
-                <div className="text-[10px] font-semibold text-[#78716C]">Cost + Box</div>
+                <div className="text-[10px] font-semibold text-[#78716C] dark:text-[#A89F96]">Cost + Box</div>
                 <div className="text-sm font-extrabold">{formatINR(comboSim.effectiveComboCost, 1)}</div>
               </div>
               <div>
-                <div className="text-[10px] font-semibold text-[#78716C]">Combo Margin</div>
+                <div className="text-[10px] font-semibold text-[#78716C] dark:text-[#A89F96]">Combo Profit</div>
                 <div
                   className={`text-sm font-extrabold ${
-                    comboSim.comboMargin > 0 ? 'text-[#059669]' : 'text-[#DC2626]'
+                    comboSim.comboMargin > 0 ? 'text-[#059669] dark:text-[#34D399]' : 'text-[#DC2626] dark:text-[#F87171]'
                   }`}
                 >
                   {formatINR(comboSim.comboMargin, 1)}
@@ -1081,8 +1161,8 @@ export function SimulateView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Do customers already buy all these items together?
+              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1.5">
+                Do buyers already buy all these together?
               </label>
               <div className="grid grid-cols-3 gap-1.5">
                 {Object.values(OVERLAP_TIERS).map((tier) => (
@@ -1092,8 +1172,8 @@ export function SimulateView({
                     onClick={() => setOverlapRate(tier.rate)}
                     className={`rounded-xl py-2 text-xs font-bold border ${
                       overlapRate === tier.rate
-                        ? 'bg-[#EA580C] text-white border-[#EA580C]'
-                        : 'bg-[#FAF9F6] text-[#57534E] border-[#E7E2DA] hover:bg-[#FFF7ED]'
+                        ? 'bg-[#EA580C] dark:bg-[#F97316] text-white border-[#EA580C] dark:border-[#F97316]'
+                        : 'bg-[#FAF9F6] dark:bg-[#27231F] text-[#57534E] dark:text-[#A89F96] border-[#E7E2DA] dark:border-[#3A332D] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27]'
                     }`}
                   >
                     {tier.label}
@@ -1103,9 +1183,9 @@ export function SimulateView({
             </div>
 
             <div>
-              <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+              <div className="flex justify-between text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
                 <span>Weekly Buyers Upgrading to Combo</span>
-                <span className="font-bold text-orange-700">{expectedUpgraders} / week</span>
+                <span className="font-bold text-[#C2410C] dark:text-[#F97316]">{expectedUpgraders} / week</span>
               </div>
               <input
                 type="range"
@@ -1120,10 +1200,9 @@ export function SimulateView({
           </div>
 
           <div className="lg:col-span-7 space-y-4">
-            {/* Multi-Item Guardrail Alerts */}
             {comboSim.guardrails.isBelowCost && (
-              <div className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 flex items-center gap-2.5 text-sm text-rose-900">
-                <AlertOctagon className="h-5 w-5 text-rose-600 shrink-0" />
+              <div className="rounded-2xl border border-rose-300 bg-rose-50 dark:border-[#EF4444]/50 dark:bg-[#2B1416] px-4 py-3 flex items-center gap-2.5 text-sm text-rose-900 dark:text-[#F87171]">
+                <AlertOctagon className="h-5 w-5 text-rose-600 dark:text-[#F87171] shrink-0" />
                 <span>
                   <strong>Below Cost:</strong> You lose {formatINR(comboSim.guardrails.belowCostLoss, 1)} on every combo sold.
                 </span>
@@ -1131,8 +1210,8 @@ export function SimulateView({
             )}
 
             {comboSim.guardrails.isNonDiscount && (
-              <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 flex items-center gap-2.5 text-xs text-amber-950">
-                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:border-[#F59E0B]/50 dark:bg-[#2A1F10] px-4 py-3 flex items-center gap-2.5 text-xs text-amber-950 dark:text-[#FBBF24]">
+                <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-[#FBBF24] shrink-0" />
                 <span>
                   Combo price ({formatINR(comboSim.comboPrice)}) is not lower than buying these items separately ({formatINR(comboSim.individualTotalPrice)}).
                 </span>
@@ -1140,30 +1219,30 @@ export function SimulateView({
             )}
 
             {!comboSim.guardrails.isBelowCost && comboSim.guardrails.isOverDiscounted && (
-              <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 flex items-center gap-2.5 text-xs text-amber-950">
-                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:border-[#F59E0B]/50 dark:bg-[#2A1F10] px-4 py-3 flex items-center gap-2.5 text-xs text-amber-950 dark:text-[#FBBF24]">
+                <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-[#FBBF24] shrink-0" />
                 <span>
-                  <strong>Over-Discounted Bundle:</strong> This bundle earns less profit ({formatINR(comboSim.comboMargin, 1)}) than normal standalone sales ({formatINR(comboSim.mBaseline, 1)}).
+                  <strong>Too Much Discount:</strong> This combo earns less ({formatINR(comboSim.comboMargin, 1)}) than selling items normally ({formatINR(comboSim.mBaseline, 1)}).
                 </span>
               </div>
             )}
 
             {comboSim.guardrails.isMixedShelfLife && (
-              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 flex items-center gap-2.5 text-xs text-amber-950">
-                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 dark:border-[#F59E0B]/50 dark:bg-[#2A1F10] px-4 py-3 flex items-center gap-2.5 text-xs text-amber-950 dark:text-[#FBBF24]">
+                <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-[#FBBF24] shrink-0" />
                 <span>
-                  Mixes fast-spoiling and long-life items—assemble combos daily instead of pre-packing bulk boxes.
+                  Mixes fresh and long-life items—pack combos daily instead of pre-packing boxes ahead.
                 </span>
               </div>
             )}
 
             {comboSim.guardrails.hasCapacityWarning && (
-              <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-950 space-y-1">
+              <div className="rounded-2xl border border-sky-200 bg-sky-50 dark:border-sky-500/40 dark:bg-[#16222B] px-4 py-3 text-xs text-sky-950 dark:text-sky-200 space-y-1">
                 <div className="font-bold">Daily Kitchen / Stock Limit Warning</div>
                 {comboSim.guardrails.capacityAlerts.map((alert) => (
                   <div key={alert.itemId}>
-                    <strong>{alert.name}</strong> ({alert.qty}x per combo): total daily need reaches{' '}
-                    <strong>{Math.round(alert.totalDailyDemand)}</strong> vs {alert.qCap}/day cap (
+                    <strong>{alert.name}</strong> ({alert.qty}x per combo): daily need hits{' '}
+                    <strong>{Math.round(alert.totalDailyDemand)}</strong> vs {alert.qCap}/day limit (
                     {Math.round(alert.pctOfCap)}%) — fulfilled output capped at {alert.fulfilledOutput}/day.
                   </div>
                 ))}
@@ -1171,19 +1250,19 @@ export function SimulateView({
             )}
 
             {comboSim.guardrails.mrpLocked && (
-              <div className="rounded-2xl border border-slate-300 bg-slate-100 px-4 py-3 flex items-center gap-2 text-xs text-slate-800">
-                <Lock className="h-4 w-4 text-orange-600 shrink-0" />
+              <div className="rounded-2xl border border-[#E7E2DA] bg-[#FAF9F6] dark:border-[#3A332D] dark:bg-[#27231F] px-4 py-3 flex items-center gap-2 text-xs text-[#1C1917] dark:text-[#F5F0EB]">
+                <Lock className="h-4 w-4 text-[#EA580C] dark:text-[#F97316] shrink-0" />
                 <span>
-                  <strong>Legal MRP Ceiling:</strong> Bundle price is capped at {formatINR(comboSim.guardrails.mrpCeiling)} because one or more items carry a printed MRP.
+                  <strong>MRP Limit:</strong> Combo price capped at {formatINR(comboSim.guardrails.mrpCeiling)} because an item has printed MRP.
                 </span>
               </div>
             )}
 
             {comboSim.guardrails.pharmacyCaution && (
-              <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 flex items-center gap-2 text-xs text-rose-900">
-                <ShieldAlert className="h-4 w-4 text-rose-600 shrink-0" />
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 dark:border-[#EF4444]/50 dark:bg-[#2B1416] px-4 py-3 flex items-center gap-2 text-xs text-rose-900 dark:text-[#F87171]">
+                <ShieldAlert className="h-4 w-4 text-rose-600 dark:text-[#F87171] shrink-0" />
                 <span>
-                  <strong>Regulatory Caution:</strong> Promotional discount bundles on medicine strips may violate pharmacy pricing rules.
+                  <strong>Medicine Rule Notice:</strong> Discount bundles on medicine strips may break pharmacy pricing rules.
                 </span>
               </div>
             )}
@@ -1193,32 +1272,32 @@ export function SimulateView({
               verdict={comboSim.verdict}
               takeaway={comboSim.takeaway}
               profitBand={comboSim.profitBand}
-              bandLabel="Likely Weekly Profit Change from Combo"
+              bandLabel="Extra Cash / Week from Combo"
               bandSuffix="/week"
             />
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5">
-                <div className="text-[11px] font-semibold text-emerald-800">Upgraders Gain</div>
-                <div className="mt-1 text-lg font-extrabold text-emerald-700">
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 dark:bg-[#0D281E] dark:border-[#10B981]/50 p-3.5">
+                <div className="text-[11px] font-semibold text-emerald-800 dark:text-[#34D399]">Gain from Upgraders</div>
+                <div className="mt-1 text-lg font-extrabold text-emerald-700 dark:text-[#34D399]">
                   {formatSignedINR(comboSim.upgraderGainWeekly)}/wk
                 </div>
               </div>
-              <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3.5">
-                <div className="text-[11px] font-semibold text-rose-800">Free-Rider Cost</div>
-                <div className="mt-1 text-lg font-extrabold text-rose-700">
+              <div className="rounded-2xl bg-rose-50 border border-rose-200 dark:bg-[#2B1416] dark:border-[#EF4444]/50 p-3.5">
+                <div className="text-[11px] font-semibold text-rose-800 dark:text-[#F87171]">Discount Given Away</div>
+                <div className="mt-1 text-lg font-extrabold text-rose-700 dark:text-[#F87171]">
                   -{formatINR(comboSim.freeRiderCostWeekly)}/wk
                 </div>
               </div>
-              <div className="rounded-2xl bg-white border border-slate-200 p-3.5">
-                <div className="text-[11px] text-slate-500">Bottleneck Cap</div>
-                <div className="mt-1 text-lg font-extrabold text-slate-900">
+              <div className="rounded-2xl bg-white dark:bg-[#1E1B18] border border-[#E7E2DA] dark:border-[#322C27] p-3.5">
+                <div className="text-[11px] text-[#57534E] dark:text-[#A89F96]">Slowest Item Limit</div>
+                <div className="mt-1 text-lg font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
                   {Math.round(comboSim.bottleneckWeeklyUnits)}/wk
                 </div>
               </div>
-              <div className="rounded-2xl bg-white border border-slate-200 p-3.5">
-                <div className="text-[11px] text-slate-500">Break-Even Ratio</div>
-                <div className="mt-1 text-lg font-extrabold text-slate-900">
+              <div className="rounded-2xl bg-white dark:bg-[#1E1B18] border border-[#E7E2DA] dark:border-[#322C27] p-3.5">
+                <div className="text-[11px] text-[#57534E] dark:text-[#A89F96]">Min. Upgraders Needed</div>
+                <div className="mt-1 text-lg font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
                   {Number.isFinite(comboSim.breakEvenRatio) ? `${comboSim.breakEvenRatio.toFixed(1)} : 1` : '—'}
                 </div>
               </div>
@@ -1230,13 +1309,14 @@ export function SimulateView({
       {/* MODE 6: SWAP PRODUCT */}
       {mode === 'product_swap' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-5 rounded-2xl bg-white p-5 border border-slate-200 space-y-4 h-fit">
+          <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#1E1B18] p-5 border border-[#E7E2DA] dark:border-[#322C27] space-y-4 h-fit">
+            <h2 className="text-base font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">Swap an Item</h2>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Original Item (e.g., Branded)</label>
+              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Original Item (e.g., Branded)</label>
               <select
                 value={item.id}
                 onChange={(e) => handleItemSelect(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white"
+                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] px-3 py-2 text-sm bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB]"
               >
                 {catalog.map((c) => (
                   <option key={c.id} value={c.id}>{c.name} ({formatINR(c.selling_price)})</option>
@@ -1245,11 +1325,11 @@ export function SimulateView({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Alternative Item (e.g., Generic / Loose)</label>
+              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">Alternative Item (e.g., Generic / Loose)</label>
               <select
                 value={swapItemB?.id || ''}
                 onChange={(e) => setSwapTargetId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white"
+                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] px-3 py-2 text-sm bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB]"
               >
                 {catalog.map((c) => (
                   <option key={c.id} value={c.id}>{c.name} ({formatINR(c.selling_price)})</option>
@@ -1258,9 +1338,9 @@ export function SimulateView({
             </div>
 
             <div>
-              <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+              <div className="flex justify-between text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
                 <span>Buyers Willing to Switch</span>
-                <span className="text-orange-700 font-bold">
+                <span className="text-[#C2410C] dark:text-[#F97316] font-bold">
                   {Math.round(swapSim.effectiveSwitchRate * 100)}% used
                   {swapSim.wasTrustCapped && ` (capped at ${Math.round(swapSim.trustCap * 100)}%)`}
                 </span>
@@ -1279,39 +1359,39 @@ export function SimulateView({
             />
 
             {swapSim.revenueDropsWhileProfitRises && (
-              <div className="rounded-2xl bg-emerald-50 border border-emerald-300 px-4 py-3 text-xs text-emerald-950 flex items-center gap-2">
-                <Flame className="h-4 w-4 text-emerald-600 shrink-0" />
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-300 dark:bg-[#0D281E] dark:border-[#10B981]/50 px-4 py-3 text-xs text-emerald-950 dark:text-[#34D399] flex items-center gap-2">
+                <Flame className="h-4 w-4 text-emerald-600 dark:text-[#34D399] shrink-0" />
                 <span>
-                  <strong>Higher Profit on Lower Cash Flow:</strong> Daily register sales dip by{' '}
-                  {formatINR(Math.abs(swapSim.keepBoth.deltaRevenue))}, while take-home profit rises by{' '}
+                  <strong>More Profit on Lower Counter Total:</strong> Daily sales dip by{' '}
+                  {formatINR(Math.abs(swapSim.keepBoth.deltaRevenue))}, while cash you keep rises by{' '}
                   <strong>+{formatINR(swapSim.keepBoth.deltaProfit)}/day</strong>.
                 </span>
               </div>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4">
-                <div className="flex items-center justify-between text-xs font-bold text-emerald-900">
-                  <span>Keep Both & Recommend</span>
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 dark:bg-[#0D281E] dark:border-[#10B981]/50 p-4">
+                <div className="flex items-center justify-between text-xs font-bold text-emerald-900 dark:text-[#34D399]">
+                  <span>Keep Both &amp; Suggest</span>
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-[#34D399]" />
                 </div>
-                <div className="mt-1.5 text-2xl font-extrabold text-emerald-700">
+                <div className="mt-1.5 text-2xl font-extrabold text-emerald-700 dark:text-[#34D399]">
                   {formatINR(swapSim.keepBoth.profit)}/d
                 </div>
-                <div className="text-xs text-emerald-800 mt-1">
-                  Zero walk-aways ({formatSignedINR(swapSim.keepBoth.deltaProfit)}/d)
+                <div className="text-xs text-emerald-800 dark:text-[#34D399] mt-1">
+                  No buyer walks away ({formatSignedINR(swapSim.keepBoth.deltaProfit)}/d)
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4">
-                <div className="flex items-center justify-between text-xs font-bold text-rose-900">
+              <div className="rounded-2xl bg-rose-50 border border-rose-200 dark:bg-[#2B1416] dark:border-[#EF4444]/50 p-4">
+                <div className="flex items-center justify-between text-xs font-bold text-rose-900 dark:text-[#F87171]">
                   <span>Stop Stocking Original</span>
-                  <Users className="h-4 w-4 text-rose-600" />
+                  <Users className="h-4 w-4 text-rose-600 dark:text-[#F87171]" />
                 </div>
-                <div className="mt-1.5 text-2xl font-extrabold text-rose-700">
+                <div className="mt-1.5 text-2xl font-extrabold text-rose-700 dark:text-[#F87171]">
                   {formatINR(swapSim.stopOriginal.profit)}/d
                 </div>
-                <div className="text-xs text-rose-800 mt-1">
+                <div className="text-xs text-rose-800 dark:text-[#F87171] mt-1">
                   {swapSim.loyalUnits.toFixed(1)} buyers walk out (-{formatINR(swapSim.stopOriginal.walkAwayProfitLost)}/d)
                 </div>
               </div>

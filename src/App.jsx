@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   ArrowRight,
   ChevronDown,
+  MapPin,
+  Moon,
   Plus,
   RotateCcw,
   Store,
+  Sun,
 } from 'lucide-react';
 import { DEMO_SHOPS, INDUSTRY_PROFILES } from './data/industryProfiles.js';
 import { calibrateFromDecision } from './engine/calibration.js';
@@ -19,15 +21,23 @@ import { InventoryEditorModal } from './components/manage/InventoryEditorModal.j
 import { StockExpiryView } from './components/stock/StockExpiryView.jsx';
 import { SimulateView } from './components/simulate/SimulateView.jsx';
 import { NewShopModal } from './components/onboarding/NewShopModal.jsx';
+import { AreaCompetitionDrawer } from './components/location/AreaCompetitionDrawer.jsx';
+import { inferItemProfile } from './utils/inferItemProfile.ts';
+import {
+  applyTheme,
+  formatCompetitionLabel,
+  loadSavedTheme,
+  toggleTheme,
+} from './utils/theme.js';
 import { todayISO } from './utils/formatters.js';
 
-const STORAGE_KEY = 'dukaansim_sandbox_v4';
+const STORAGE_KEY = 'dukaansim_sandbox_v6';
 
 const NAV_TABS = [
-  { id: 'dashboard', label: 'Manage Dashboard' },
-  { id: 'audit', label: 'Product Audit' },
+  { id: 'dashboard', label: 'My Shop' },
+  { id: 'audit', label: 'Items & Profit' },
   { id: 'stock', label: 'Stock & Expiry' },
-  { id: 'simulator', label: 'What-If Simulator' },
+  { id: 'simulator', label: 'Test a Change' },
 ];
 
 function loadInitialState() {
@@ -60,7 +70,13 @@ export default function App() {
     nonce: 0,
   });
   const [showNewShop, setShowNewShop] = useState(false);
+  const [showAreaDrawer, setShowAreaDrawer] = useState(false);
   const [itemModal, setItemModal] = useState(null);
+  const [theme, setTheme] = useState(() => loadSavedTheme());
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   useEffect(() => {
     const sync = createBrowserHistorySync(window, ({ screen: nextScreen, simulatorMode, itemId }) => {
@@ -196,11 +212,31 @@ export default function App() {
     }));
   }
 
-  function handleAddBatch(newBatch) {
-    updateShop((shop) => ({
-      ...shop,
-      batch_stock: [newBatch, ...(shop.batch_stock || [])],
-    }));
+  function handleAddBatch(newBatch, newItem = null) {
+    updateShop((shop) => {
+      const updatedCatalog = newItem
+        ? [...shop.catalog, newItem]
+        : shop.catalog.map((c) => {
+            if (c.id !== newBatch.item_id) return c;
+            const inferred = inferItemProfile({
+              itemName: c.name,
+              shopCategory: shop.shop_context?.shop_type,
+              batchShelfLifeDays: newBatch.days_to_expiry,
+              isNonPerishableBatch: Boolean(newBatch.is_non_perishable),
+            });
+            return {
+              ...c,
+              spoilage_rate: inferred.estimatedSpoilageRate / 100,
+              is_loose_item: c.is_loose_item ?? inferred.isLooseItem,
+              is_mrp_capped: c.is_mrp_capped ?? inferred.hasMrp,
+            };
+          });
+      return {
+        ...shop,
+        catalog: updatedCatalog,
+        batch_stock: [newBatch, ...(shop.batch_stock || [])],
+      };
+    });
   }
 
   function navigateToScreen(nextScreen, opts = {}) {
@@ -212,14 +248,6 @@ export default function App() {
       });
     } else {
       setScreen(nextScreen);
-    }
-  }
-
-  function handleGoBack() {
-    if (historySyncRef.current) {
-      historySyncRef.current.back();
-    } else {
-      setScreen('landing');
     }
   }
 
@@ -237,6 +265,30 @@ export default function App() {
   function handleOpenDemoShop(shopKey) {
     setState((prev) => ({ ...prev, activeShopKey: shopKey }));
     navigateToScreen('dashboard');
+  }
+
+  function handleUpdateShopLocation(newLocProfile) {
+    if (!newLocProfile) return;
+    setState((prev) => {
+      const shop = prev.shops[prev.activeShopKey];
+      if (!shop) return prev;
+      return {
+        ...prev,
+        shops: {
+          ...prev.shops,
+          [prev.activeShopKey]: {
+            ...shop,
+            shop_context: {
+              ...shop.shop_context,
+              competition: newLocProfile.competition,
+              pin_code: newLocProfile.pin_code || shop.shop_context.pin_code,
+              city_tier: newLocProfile.city_tier || shop.shop_context.city_tier,
+              location_profile: newLocProfile,
+            },
+          },
+        },
+      };
+    });
   }
 
   function handleResetSandbox() {
@@ -262,12 +314,12 @@ export default function App() {
   const isLanding = screen === 'landing';
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#1C1917] flex flex-col">
+    <div className="min-h-screen bg-[#FAF9F6] text-[#1C1917] dark:bg-[#141210] dark:text-[#F5F0EB] flex flex-col">
       {/* Full-Width SVG Scalloped Storefront Awning + Single-Row 68px Header */}
       <div className="sticky top-0 z-30">
         <StorefrontAwning />
 
-        <header className="bg-white border-b border-[#EFEAE4]">
+        <header className="bg-white dark:bg-[#1E1B18] border-b border-[#EFEAE4] dark:border-[#322C27]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-4">
             {/* Left Cluster: Outline Storefront Icon + DukaanSim v1.0 + 20px + Two-Line Shop Selector */}
             <div className="flex items-center shrink-0">
@@ -276,40 +328,54 @@ export default function App() {
                 onClick={() => navigateToScreen('landing')}
                 className="flex items-center gap-2.5 text-left group shrink-0"
               >
-                <Store className="h-6 w-6 text-[#E25822] group-hover:text-[#C84316] transition shrink-0" strokeWidth={2} />
+                <Store className="h-6 w-6 text-[#E25822] group-hover:text-[#C84316] dark:text-[#F97316] transition shrink-0" strokeWidth={2} />
                 <div className="flex flex-col items-start">
-                  <span className="text-[18px] font-extrabold tracking-tight text-[#1C1917] leading-none">
+                  <span className="text-[18px] font-extrabold tracking-tight text-[#1C1917] dark:text-[#F5F0EB] leading-none">
                     DukaanSim
                   </span>
-                  <span className="mt-1 inline-block rounded-full bg-[#FDECE4] text-[#C2410C] text-[11px] font-bold px-2 py-0.5 leading-none">
+                  <span className="mt-1 inline-block rounded-full bg-[#FDECE4] dark:bg-[#2A1F10] text-[#C2410C] dark:text-[#F97316] text-[11px] font-bold px-2 py-0.5 leading-none">
                     v1.0
                   </span>
                 </div>
               </button>
 
               {!isLanding && (
-                <div className="relative ml-[20px] flex items-center justify-between gap-3 border border-[#D6CFC7] rounded-xl px-3.5 py-1.5 bg-white hover:border-[#EA580C] transition">
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#1C1917] leading-tight truncate max-w-[150px] sm:max-w-[190px]">
-                      {shop_context.name}
+                <div className="flex items-center gap-2 ml-[20px]">
+                  <div className="relative flex items-center justify-between gap-3 border border-[#D6CFC7] dark:border-[#3A332D] rounded-xl px-3.5 py-1.5 bg-white dark:bg-[#27231F] hover:border-[#EA580C] dark:hover:border-[#F97316] transition">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#1C1917] dark:text-[#F5F0EB] leading-tight truncate max-w-[140px] sm:max-w-[175px]">
+                        {shop_context.name}
+                      </div>
+                      <div className="text-[11px] font-medium text-[#78716C] dark:text-[#A89F96] leading-tight mt-0.5 truncate">
+                        {profile.shortLabel} • {formatCompetitionLabel(shop_context.competition)}
+                      </div>
                     </div>
-                    <div className="text-[11px] font-medium text-[#78716C] leading-tight mt-0.5 truncate">
-                      {profile.shortLabel} • {shop_context.competition} Competition
-                    </div>
+                    <ChevronDown className="h-4 w-4 text-[#78716C] dark:text-[#A89F96] shrink-0" />
+                    <select
+                      aria-label="Shop Switcher"
+                      value={activeKey}
+                      onChange={(e) => setState((prev) => ({ ...prev, activeShopKey: e.target.value }))}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB]"
+                    >
+                      {Object.entries(state.shops).map(([k, s]) => (
+                        <option key={k} value={k}>
+                          {s.shop_context.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  <ChevronDown className="h-4 w-4 text-[#78716C] shrink-0" />
-                  <select
-                    aria-label="Shop Switcher"
-                    value={activeKey}
-                    onChange={(e) => setState((prev) => ({ ...prev, activeShopKey: e.target.value }))}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAreaDrawer(true)}
+                    title="View Your Area"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#D6CFC7] dark:border-[#3A332D] bg-[#FAF9F6] dark:bg-[#27231F] hover:border-[#EA580C] dark:hover:border-[#F97316] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27] px-2.5 py-2 text-[11px] font-bold text-[#57534E] dark:text-[#A89F96] hover:text-[#C2410C] dark:hover:text-[#F97316] transition shrink-0"
                   >
-                    {Object.entries(state.shops).map(([k, s]) => (
-                      <option key={k} value={k}>
-                        {s.shop_context.name}
-                      </option>
-                    ))}
-                  </select>
+                    <MapPin className="h-3.5 w-3.5 text-[#EA580C] dark:text-[#F97316] shrink-0" />
+                    <span className="max-w-[115px] truncate">
+                      {shop_context.location_profile?.area_archetype || 'Your Area'}
+                    </span>
+                  </button>
                 </div>
               )}
             </div>
@@ -326,8 +392,8 @@ export default function App() {
                       onClick={() => navigateToScreen(tab.id)}
                       className={`h-full inline-flex items-center whitespace-nowrap text-sm border-b-[3px] transition ${
                         active
-                          ? 'text-[#C2410C] font-bold border-[#EA580C]'
-                          : 'text-[#1C1917] font-medium border-transparent hover:text-[#C2410C]'
+                          ? 'text-[#C2410C] dark:text-[#F97316] font-bold border-[#EA580C] dark:border-[#F97316]'
+                          : 'text-[#1C1917] dark:text-[#F5F0EB] font-medium border-transparent hover:text-[#C2410C] dark:hover:text-[#F97316]'
                       }`}
                     >
                       {tab.label}
@@ -337,15 +403,25 @@ export default function App() {
               </nav>
             )}
 
-            {/* Right Cluster: Brick-Brown CTA + Compact Square Outline Icon Button */}
+            {/* Right Cluster: Brick-Brown CTA + Theme Toggle + Compact Square Outline Icon Button */}
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowNewShop(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B3A2B] hover:bg-[#732E22] px-3.5 py-2 text-xs font-bold text-white transition"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B3A2B] hover:bg-[#732E22] dark:bg-[#A84432] dark:hover:bg-[#BD503C] px-3.5 py-2 text-xs font-bold text-white transition"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add My Shop
+              </button>
+
+              <button
+                type="button"
+                title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                aria-label="Toggle dark mode"
+                onClick={() => setTheme((prev) => toggleTheme(prev))}
+                className="rounded-lg border border-[#D6CFC7] dark:border-[#3A332D] bg-white dark:bg-[#27231F] p-2 text-[#57534E] dark:text-[#A89F96] hover:bg-[#FAF9F6] dark:hover:bg-[#322C27] hover:text-[#C2410C] dark:hover:text-[#F97316] transition"
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>
 
               {isLanding ? (
@@ -354,7 +430,7 @@ export default function App() {
                   title="Open App"
                   aria-label="Open App"
                   onClick={() => navigateToScreen('dashboard')}
-                  className="rounded-lg border border-[#D6CFC7] bg-white p-2 text-[#57534E] hover:bg-[#FAF9F6] hover:text-[#C2410C] transition"
+                  className="rounded-lg border border-[#D6CFC7] dark:border-[#3A332D] bg-white dark:bg-[#27231F] p-2 text-[#57534E] dark:text-[#A89F96] hover:bg-[#FAF9F6] dark:hover:bg-[#322C27] hover:text-[#C2410C] dark:hover:text-[#F97316] transition"
                 >
                   <ArrowRight className="h-4 w-4" />
                 </button>
@@ -364,7 +440,7 @@ export default function App() {
                   title="Reset Demo Shops"
                   aria-label="Reset Demo Shops"
                   onClick={handleResetSandbox}
-                  className="rounded-lg border border-[#D6CFC7] bg-white p-2 text-[#57534E] hover:bg-[#FAF9F6] hover:text-[#C2410C] transition"
+                  className="rounded-lg border border-[#D6CFC7] dark:border-[#3A332D] bg-white dark:bg-[#27231F] p-2 text-[#57534E] dark:text-[#A89F96] hover:bg-[#FAF9F6] dark:hover:bg-[#322C27] hover:text-[#C2410C] dark:hover:text-[#F97316] transition"
                 >
                   <RotateCcw className="h-4 w-4" />
                 </button>
@@ -374,7 +450,7 @@ export default function App() {
 
           {/* Mobile-only compact tab strip on <md viewports */}
           {!isLanding && (
-            <nav className="md:hidden flex items-center gap-5 px-4 overflow-x-auto border-t border-[#EFEAE4]">
+            <nav className="md:hidden flex items-center gap-5 px-4 overflow-x-auto border-t border-[#EFEAE4] dark:border-[#322C27]">
               {NAV_TABS.map((tab) => {
                 const active = screen === tab.id;
                 return (
@@ -384,8 +460,8 @@ export default function App() {
                     onClick={() => navigateToScreen(tab.id)}
                     className={`py-2.5 whitespace-nowrap text-xs border-b-[3px] transition ${
                       active
-                        ? 'text-[#C2410C] font-bold border-[#EA580C]'
-                        : 'text-[#1C1917] font-medium border-transparent'
+                        ? 'text-[#C2410C] dark:text-[#F97316] font-bold border-[#EA580C] dark:border-[#F97316]'
+                        : 'text-[#1C1917] dark:text-[#F5F0EB] font-medium border-transparent'
                     }`}
                   >
                     {tab.label}
@@ -406,32 +482,41 @@ export default function App() {
             onExploreDemos={() => navigateToScreen('dashboard')}
           />
         ) : (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4">
-            <div>
-              <button
-                type="button"
-                onClick={handleGoBack}
-                aria-label="Back"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6CFC7] bg-white px-3 py-1.5 text-xs font-bold text-[#57534E] hover:border-[#EA580C] hover:text-[#C2410C] transition"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Back
-              </button>
-            </div>
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
             {screen === 'dashboard' && (
               <ManageView
                 shopContext={shop_context}
                 catalog={catalog}
                 dailyLogs={daily_logs}
+                batchStock={batch_stock}
                 decisionMemory={decision_memory}
                 onSaveDailyLog={handleSaveDailyLog}
                 onSimulate14DaysPassed={handleSimulate14DaysPassed}
+                onClearExpiring={(itemId, units) =>
+                  jumpToSimulator({
+                    itemId,
+                    mode: 'discount',
+                    discountIntent: 'clear_stock',
+                    clearUnits: units,
+                  })
+                }
+                onOrderWinner={(itemId) =>
+                  jumpToSimulator({
+                    itemId,
+                    mode: 'new_product',
+                  })
+                }
+                onOpenAudit={() => navigateToScreen('audit')}
               />
             )}
 
             {screen === 'audit' && (
               <CatalogBuckets
+                shopContext={shop_context}
+                catalog={catalog}
+                dailyLogs={daily_logs}
                 audit={audit}
+                batchStock={batch_stock}
                 catalogCount={catalog.length}
                 onAddItem={() => setItemModal({ mode: 'add' })}
                 onEditItem={(item) => setItemModal({ mode: 'edit', item })}
@@ -444,6 +529,11 @@ export default function App() {
               <StockExpiryView
                 catalog={catalog}
                 batchStock={batch_stock}
+                shopCategory={shop_context.shop_type}
+                shopAvgWasteRate={
+                  audit.loggedDays >= 7 ? Number((audit.blendedSpoilageRate * 100).toFixed(2)) : null
+                }
+                shopLoggedDays={audit.loggedDays}
                 onAddBatch={handleAddBatch}
                 onClearBatch={(itemId, units) =>
                   jumpToSimulator({
@@ -451,6 +541,18 @@ export default function App() {
                     mode: 'discount',
                     discountIntent: 'clear_stock',
                     clearUnits: units,
+                  })
+                }
+                onMakeCombo={(itemId) =>
+                  jumpToSimulator({
+                    itemId,
+                    mode: 'combo',
+                  })
+                }
+                onTestPrice={(itemId) =>
+                  jumpToSimulator({
+                    itemId,
+                    mode: 'price_change',
                   })
                 }
               />
@@ -476,10 +578,23 @@ export default function App() {
         <NewShopModal onCreateShop={handleCreateShop} onClose={() => setShowNewShop(false)} />
       )}
 
+      {showAreaDrawer && !isLanding && (
+        <AreaCompetitionDrawer
+          shopContext={shop_context}
+          onUpdateLocation={handleUpdateShopLocation}
+          onClose={() => setShowAreaDrawer(false)}
+        />
+      )}
+
       {itemModal && (
         <InventoryEditorModal
           item={itemModal.mode === 'edit' ? itemModal.item : null}
-          defaultSpoilage={profile.default_w}
+          shopContext={shop_context}
+          batchStock={batch_stock}
+          loggedDays={audit.loggedDays}
+          shopAvgWasteRatePct={
+            audit.loggedDays >= 7 ? Number((audit.blendedSpoilageRate * 100).toFixed(2)) : null
+          }
           onSave={handleSaveItem}
           onClose={() => setItemModal(null)}
         />
