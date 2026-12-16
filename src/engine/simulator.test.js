@@ -1,5 +1,15 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
+import { ManageView } from '../components/manage/ManageView.jsx';
+import { StockExpiryView } from '../components/stock/StockExpiryView.jsx';
+import { CatalogBuckets } from '../components/manage/CatalogBuckets.jsx';
+import { SimulateView } from '../components/simulate/SimulateView.jsx';
+import { AreaCompetitionDrawer } from '../components/location/AreaCompetitionDrawer.jsx';
+import { THEME_STORAGE_KEY, applyTheme, loadSavedTheme, toggleTheme } from '../utils/theme.js';
 import { DEMO_SHOPS, INDUSTRY_PROFILES, scanPinMarket } from '../data/industryProfiles.js';
+import { buildShopWorkbook } from '../utils/exportShopExcel.ts';
 import { createBrowserHistorySync, goBack, navigateTo } from './navigation.js';
 import {
   calibrateFromDecision,
@@ -7,11 +17,15 @@ import {
   getConfidenceProfile,
 } from './calibration.js';
 import {
+  CREATE_NEW_ITEM_VALUE,
+  buildBatchAndOptionalProduct,
   classifyCatalogBuckets,
   computeEffectiveCost,
   computeShopAudit,
+  computeSmartSuggestions,
   computeStockExpirySummary,
   computeUnitMargin,
+  getTakeHomeCardTheme,
 } from './unitEconomics.js';
 import {
   computeEffectiveElasticity,
@@ -31,9 +45,9 @@ describe('Unit Economics & 30-Day Demo Data', () => {
     expect(computeUnitMargin(125, 92, 0.08)).toBeCloseTo(25, 4);
 
     const kirana = DEMO_SHOPS.kirana;
-    expect(kirana.daily_logs.length).toBe(30 * kirana.catalog.length);
+    expect(kirana.daily_logs.length).toBe(45 * kirana.catalog.length);
     const audit = computeShopAudit(kirana.shop_context, kirana.catalog, kirana.daily_logs);
-    expect(audit.loggedDays).toBe(30);
+    expect(audit.loggedDays).toBe(45);
     expect(audit.dailyTakeHomeProfit).toBeCloseTo(
       audit.dailyGrossProfit - kirana.shop_context.monthly_overhead / 30,
       4
@@ -216,7 +230,7 @@ describe('All 10 Mandatory Edge-Case Guardrails', () => {
   });
 
   it('7. computes Perishable Safe Batch Q_safe, C_small, and Max Worth-It Cost C_limit', () => {
-    const sweet = DEMO_SHOPS.sweet_shop.shop_context; // sigma=0.10
+    const sweet = DEMO_SHOPS.sweet_shop.shop_context; // High Crowd (1.2x batch scaling), sigma=0.10
     const res = simulateNewProductLaunch({
       shopContext: sweet,
       sellingPrice: 120,
@@ -228,8 +242,9 @@ describe('All 10 Mandatory Edge-Case Guardrails', () => {
       smallOrderPremiumPct: 0.08,
       isNonPerishable: false,
     });
-    // qLow = 10 * (1 - 0.10) = 9, Q_safe = floor(9 * 5 * 0.85) = floor(38.25) = 38
-    expect(res.qSafe).toBe(38);
+    // qLow = 10 * (1 - 0.10) = 9, Q_safe = floor(9 * 5 * 0.85 * 1.2) = floor(45.9) = 45
+    expect(res.qSafe).toBe(45);
+    expect(res.crowdBatchMultiplier).toBe(1.2);
     expect(res.cSmall).toBeCloseTo(86.4, 2);
     expect(res.cLimit).toBeLessThanOrEqual(120);
   });
@@ -508,7 +523,7 @@ describe('Net Walk-In Verdict & Loose vs. Branded Ceiling Guardrails', () => {
     expect(badRes.walkInBasketLoss).toBeGreaterThan(badRes.itemDailyProfitChange);
     expect(badRes.netDailyProfitChange).toBeLessThanOrEqual(0);
     expect(badRes.verdictStatus).toBe('bad_call');
-    expect(badRes.verdict).toBe('Fewer walk-ins cost more on companion items than this price hike earns.');
+    expect(badRes.verdict).toBe('Fewer walk-ins cost more on other items than this price hike earns.');
 
     // Calibrating shop where net > 0 but walk-in loss eats >35% of item gain -> Risky
     const riskyRes = simulatePriceChange({
@@ -533,7 +548,7 @@ describe('Net Walk-In Verdict & Loose vs. Branded Ceiling Guardrails', () => {
     expect(res.isLooseBrandedCeilingHit).toBe(true);
     expect(res.verdictStatus).toBe('bad_call');
     expect(res.verdict).toBe(
-      'At ₹248, loose stock costs more than branded alternatives (~₹240)—customers will prefer branded packs.'
+      'At ₹248, loose stock costs more than branded packs (~₹240). Buyers will pick the branded pack instead.'
     );
 
     // Also defaults branded_equivalent_price to Math.round(selling_price * 1.15) when omitted
@@ -739,5 +754,398 @@ describe('In-App Screen History & Back Navigation', () => {
     expect(currentScreen).toBe('landing');
     expect(mockWin.location.hash).toBe('#landing');
     sync.destroy();
+  });
+});
+
+describe('Zero-Change Simulator State & Smart Suggestions', () => {
+  it('returns neutral READY TO TEST state with zero profit range when testPrice === currentPrice', () => {
+    const kirana = DEMO_SHOPS.kirana;
+    const atta = kirana.catalog[0];
+    const res = simulatePriceChange({
+      shopContext: kirana.shop_context,
+      item: atta,
+      newPrice: atta.selling_price,
+    });
+    expect(res.isZeroChange).toBe(true);
+    expect(res.verdictStatus).toBe('ready');
+    expect(res.verdictLabel).toBe('MOVE THE SLIDER TO TEST');
+    expect(res.netDailyProfitChange).toBe(0);
+    expect(res.netChangeBand).toEqual({ low: 0, mid: 0, high: 0 });
+  });
+
+  it('computes strictly top 3 Smart Suggestions & Risks (Expiring Soon, Restock Winner, Skip Reorder)', () => {
+    const kirana = DEMO_SHOPS.kirana;
+    const suggestions = computeSmartSuggestions(
+      kirana.shop_context,
+      kirana.catalog,
+      kirana.batch_stock,
+      kirana.daily_logs
+    );
+    expect(suggestions.alerts.length).toBeLessThanOrEqual(3);
+    expect(suggestions.alerts.length).toBeGreaterThanOrEqual(2);
+    expect(suggestions.alerts[0].tone).toBe('red');
+    expect(suggestions.alerts[1].tone).toBe('emerald');
+  });
+});
+
+describe('ExcelJS Multi-Sheet Ledger Export', () => {
+  it('generates multi-month tabs (newest first) + Product Audit with live formulas and frozen Row 7', async () => {
+    const kirana = DEMO_SHOPS.kirana;
+    const { workbook, filename, monthLabels, monthSheetCount } = buildShopWorkbook({
+      shopContext: kirana.shop_context,
+      catalog: kirana.catalog,
+      dailyLogs: kirana.daily_logs,
+      batchStock: kirana.batch_stock,
+    });
+
+    expect(filename).toBe('DukaanSim_Sharma_Kirana_Ledger.xlsx');
+    expect(monthSheetCount).toBe(2);
+    expect(monthLabels).toEqual(['Dec 2026', 'Nov 2026']);
+    expect(workbook.worksheets.map((w) => w.name)).toEqual(['Dec 2026', 'Nov 2026', 'Product Audit']);
+
+    const decSheet = workbook.getWorksheet('Dec 2026');
+    expect(decSheet.views[0]).toMatchObject({ state: 'frozen', ySplit: 7 });
+    expect(decSheet.getCell('A7').value).toBe('Date');
+    expect(decSheet.getCell('J7').value).toBe('Take-Home Profit');
+    expect(decSheet.getCell('J8').value).toMatchObject({ formula: 'E8-F8-H8-I8' });
+    expect(decSheet.getCell('K8').value).toMatchObject({ formula: 'IF(E8>0,J8/E8,0)' });
+    expect(decSheet.getCell('E5').numFmt).toBe('₹#,##,##0');
+
+    // Verify buffer round-trip cleanly
+    const buffer = await workbook.xlsx.writeBuffer();
+    const reloaded = new ExcelJS.Workbook();
+    await reloaded.xlsx.load(buffer);
+    expect(reloaded.worksheets.map((w) => w.name)).toEqual(['Dec 2026', 'Nov 2026', 'Product Audit']);
+  });
+
+  it('automatically creates a new monthly tab when a new calendar month entry is logged', () => {
+    const kirana = DEMO_SHOPS.kirana;
+    const extraJanLog = {
+      date: '2027-01-05',
+      item_id: kirana.catalog[0].id,
+      units_sold: 40,
+      units_wasted: 1,
+      cash_out_stock: false,
+      day_type: 'weekday',
+    };
+
+    const { monthLabels, workbook } = buildShopWorkbook({
+      shopContext: kirana.shop_context,
+      catalog: kirana.catalog,
+      dailyLogs: [extraJanLog, ...kirana.daily_logs],
+      batchStock: kirana.batch_stock,
+    });
+
+    expect(monthLabels).toEqual(['Jan 2027', 'Dec 2026', 'Nov 2026']);
+    expect(workbook.worksheets[0].name).toBe('Jan 2027');
+  });
+});
+
+describe('Manage Dashboard Profit Identity, New-Shop State & Card 4 Colors', () => {
+  it('(a) satisfies Card 1 - Card 2 - Card 3 === Card 4 to the exact rupee across all demo and newly created shops', () => {
+    Object.values(DEMO_SHOPS).forEach((shop) => {
+      const audit = computeShopAudit(shop.shop_context, shop.catalog, shop.daily_logs);
+      const h = audit.profitHierarchy;
+      expect(h.card2StockAndWaste).toBe(h.card2Stock + h.card2Waste);
+      expect(h.card1Sales - h.card2StockAndWaste - h.card3Bills).toBe(h.card4TakeHome);
+      expect(h.monthSales - h.monthStockAndWaste - h.monthBills).toBe(h.monthTakeHome);
+    });
+
+    const freshShopAudit = computeShopAudit(
+      { id: 'new-1', name: 'Fresh Store', shop_type: 'kirana', monthly_overhead: 15000 },
+      [],
+      []
+    );
+    expect(freshShopAudit.profitHierarchy.card1Sales).toBe(0);
+    expect(freshShopAudit.profitHierarchy.card2StockAndWaste).toBe(0);
+    expect(freshShopAudit.profitHierarchy.card3Bills).toBe(500);
+    expect(freshShopAudit.profitHierarchy.card4TakeHome).toBe(-500);
+    expect(
+      freshShopAudit.profitHierarchy.card1Sales -
+        freshShopAudit.profitHierarchy.card2StockAndWaste -
+        freshShopAudit.profitHierarchy.card3Bills
+    ).toBe(freshShopAudit.profitHierarchy.card4TakeHome);
+  });
+
+  it('(b) newly created shop with 0 logged days never renders 30 days or hardcoded 8%/12% pills', () => {
+    const emptyShop = {
+      shop_context: {
+        id: 'new-empty',
+        name: 'Kiran General Store',
+        shop_type: 'kirana',
+        monthly_overhead: 18000,
+        days_active: 0,
+      },
+      catalog: [],
+      daily_logs: [],
+      batch_stock: [],
+      decision_memory: [],
+    };
+
+    const suggestions = computeSmartSuggestions(
+      emptyShop.shop_context,
+      emptyShop.catalog,
+      emptyShop.batch_stock,
+      emptyShop.daily_logs
+    );
+    expect(suggestions.hasTrendData).toBe(false);
+    expect(suggestions.salesVsUsualPct).toBeNull();
+    expect(suggestions.stockWasteVsUsualPct).toBeNull();
+    expect(suggestions.netVsUsualPct).toBeNull();
+
+    const html = renderToStaticMarkup(
+      React.createElement(ManageView, {
+        shopContext: emptyShop.shop_context,
+        catalog: emptyShop.catalog,
+        dailyLogs: emptyShop.daily_logs,
+        batchStock: emptyShop.batch_stock,
+        decisionMemory: emptyShop.decision_memory,
+        onSaveDailyLog: () => {},
+        onSimulate14DaysPassed: () => {},
+        onClearExpiring: () => {},
+        onOrderWinner: () => {},
+        onOpenAudit: () => {},
+      })
+    );
+
+    expect(html).not.toContain('Based on 30 days of data');
+    expect(html).not.toContain('8% less than usual today');
+    expect(html).not.toContain('12% higher');
+    expect(html).toContain('Starting estimate • Save Day 1 to track real profit');
+    expect(html).toContain('Add your first 2–3 items in Items &amp; Profit');
+  });
+
+  it('(c) switches Card 4 to red loss style when Take-Home Profit < 0 and neutral when 0', () => {
+    expect(getTakeHomeCardTheme(450).variant).toBe('positive');
+    expect(getTakeHomeCardTheme(450).cardClass).toContain('bg-[#ECFDF5]');
+
+    expect(getTakeHomeCardTheme(0).variant).toBe('zero');
+    expect(getTakeHomeCardTheme(0).cardClass).toContain('bg-white');
+
+    const lossTheme = getTakeHomeCardTheme(-500);
+    expect(lossTheme.variant).toBe('negative');
+    expect(lossTheme.cardClass).toContain('bg-[#FEF2F2]');
+    expect(lossTheme.cardClass).toContain('border-[#EF4444]');
+    expect(lossTheme.amountClass).toContain('text-[#DC2626]');
+
+    const lossHtml = renderToStaticMarkup(
+      React.createElement(ManageView, {
+        shopContext: { id: 'loss-shop', name: 'Loss Test', shop_type: 'kirana', monthly_overhead: 15000 },
+        catalog: [],
+        dailyLogs: [],
+        batchStock: [],
+        decisionMemory: [],
+        onSaveDailyLog: () => {},
+        onSimulate14DaysPassed: () => {},
+        onClearExpiring: () => {},
+        onOrderWinner: () => {},
+      })
+    );
+    expect(lossHtml).toContain('bg-[#FEF2F2]');
+    expect(lossHtml).toContain('border-[#EF4444]');
+    expect(lossHtml).toContain('Bills exceed sales');
+  });
+});
+
+describe('Creatable Stock Batch Form & Empty-Shop Sync', () => {
+  it('allows typing a new item in a 0-product shop and syncs it into both Stock & Expiry and Product Audit', () => {
+    const emptyShopHtml = renderToStaticMarkup(
+      React.createElement(StockExpiryView, {
+        catalog: [],
+        batchStock: [],
+        initialShowForm: true,
+        onAddBatch: () => {},
+        onClearBatch: () => {},
+        onMakeCombo: () => {},
+        onTestPrice: () => {},
+      })
+    );
+
+    // Must render a direct text input instead of an empty <select>, plus cost/price fields & disabled Save
+    expect(emptyShopHtml).not.toContain('<select');
+    expect(emptyShopHtml).toContain('Type item name (e.g., Basmati Rice 5kg)');
+    expect(emptyShopHtml).toContain('Buying Cost (₹/unit)');
+    expect(emptyShopHtml).toContain('Selling Price (₹/unit)');
+    expect(emptyShopHtml).toContain('disabled=""');
+
+    // Validation blocks Save until valid name, cost, price, and units > 0 are provided
+    const incomplete = buildBatchAndOptionalProduct({
+      existingCatalog: [],
+      selectedItemId: CREATE_NEW_ITEM_VALUE,
+      newItemName: 'Basmati Rice 5kg',
+      buyingCost: '',
+      sellingPrice: '',
+      unitsOnHand: 20,
+    });
+    expect(incomplete.valid).toBe(false);
+
+    // Valid new item entry creates both catalog product and linked batch
+    const created = buildBatchAndOptionalProduct({
+      existingCatalog: [],
+      selectedItemId: CREATE_NEW_ITEM_VALUE,
+      newItemName: 'Basmati Rice 5kg',
+      buyingCost: 420,
+      sellingPrice: 520,
+      batchCode: 'RICE-01',
+      unitsOnHand: 20,
+      daysToExpiry: 90,
+      nonPerishable: true,
+      shopCategory: 'kirana',
+      now: 1700000000000,
+    });
+
+    expect(created.valid).toBe(true);
+    expect(created.newItem).toMatchObject({
+      name: 'Basmati Rice 5kg',
+      direct_cost: 420,
+      selling_price: 520,
+      spoilage_rate: 0,
+    });
+    expect(created.newBatch).toMatchObject({
+      item_id: created.newItem.id,
+      units_on_hand: 20,
+      unit_cost: 420,
+      is_non_perishable: true,
+    });
+
+    const updatedCatalog = [created.newItem];
+    const updatedBatches = [created.newBatch];
+
+    const stockAfterHtml = renderToStaticMarkup(
+      React.createElement(StockExpiryView, {
+        catalog: updatedCatalog,
+        batchStock: updatedBatches,
+        initialShowForm: true,
+        onAddBatch: () => {},
+        onClearBatch: () => {},
+        onMakeCombo: () => {},
+        onTestPrice: () => {},
+      })
+    );
+    expect(stockAfterHtml).toContain('Basmati Rice 5kg');
+    expect(stockAfterHtml).toContain('+ Add New Item...');
+
+    const audit = computeShopAudit(
+      { id: 'fresh-shop', name: 'New Kirana', shop_type: 'kirana', monthly_overhead: 15000 },
+      updatedCatalog,
+      []
+    );
+    const auditHtml = renderToStaticMarkup(
+      React.createElement(CatalogBuckets, {
+        shopContext: { id: 'fresh-shop', name: 'New Kirana', shop_type: 'kirana', monthly_overhead: 15000 },
+        catalog: updatedCatalog,
+        dailyLogs: [],
+        audit,
+        batchStock: updatedBatches,
+        onAddItem: () => {},
+        onEditItem: () => {},
+        onDeleteItem: () => {},
+        onSimulateItem: () => {},
+      })
+    );
+    expect(auditHtml).toContain('Basmati Rice 5kg');
+    expect(auditHtml).toContain('20 left');
+  });
+});
+
+describe('Plain-English Wording & Warm Storefront Dark Mode', () => {
+  it('renders plain shopkeeper English across screens while preserving Customer Reaction', () => {
+    const kirana = DEMO_SHOPS.kirana;
+    const simHtml = renderToStaticMarkup(
+      React.createElement(SimulateView, {
+        shopContext: kirana.shop_context,
+        catalog: kirana.catalog,
+        onApplyDecision: () => {},
+      })
+    );
+    expect(simHtml).toContain('Test a Change');
+    expect(simHtml).toContain('Try a New Price');
+    expect(simHtml).toContain('Will This Help You?');
+    expect(simHtml).toContain('MOVE THE SLIDER TO TEST');
+    expect(simHtml).toContain('Customer Reaction');
+    expect(simHtml).toContain('Buyers stay');
+    expect(simHtml).toContain('Buyers switch easily');
+    expect(simHtml).toContain('Min. Sales Needed');
+    expect(simHtml).toContain('Extra Cash / Week');
+    expect(simHtml).toContain('Accuracy');
+    expect(simHtml).toContain('Supplier Raised Cost');
+    expect(simHtml).toContain('Swap an Item');
+    expect(simHtml).not.toContain('What-If Simulator');
+    expect(simHtml).not.toContain('WORTH TRYING');
+
+    const audit = computeShopAudit(kirana.shop_context, kirana.catalog, kirana.daily_logs);
+    const auditHtml = renderToStaticMarkup(
+      React.createElement(CatalogBuckets, {
+        shopContext: kirana.shop_context,
+        catalog: kirana.catalog,
+        dailyLogs: kirana.daily_logs,
+        audit,
+        batchStock: kirana.batch_stock,
+        onAddItem: () => {},
+        onEditItem: () => {},
+        onDeleteItem: () => {},
+        onSimulateItem: () => {},
+      })
+    );
+    expect(auditHtml).toContain('Items &amp; Profit');
+    expect(auditHtml).toContain('Download Excel');
+    expect(auditHtml).toContain('Best Sellers');
+    expect(auditHtml).toContain('Good Profit');
+    expect(auditHtml).toContain('Low Profit');
+    expect(auditHtml).toContain('Slow &amp; Low Profit');
+    expect(auditHtml).toContain('Try Price');
+    expect(auditHtml).not.toContain('Product Audit');
+
+    const areaHtml = renderToStaticMarkup(
+      React.createElement(AreaCompetitionDrawer, {
+        shopContext: kirana.shop_context,
+        onUpdateLocation: () => {},
+        onClose: () => {},
+      })
+    );
+    expect(areaHtml).toContain('Your Area');
+    expect(areaHtml).toContain('Area Crowd');
+    expect(areaHtml).toContain('Similar Shops Nearby');
+    expect(areaHtml).toContain('Type of Area');
+    expect(areaHtml).toContain('Busy Places Nearby');
+    expect(areaHtml).toContain('How Your Area Affects Advice');
+    expect(areaHtml).toContain('Update My Location');
+  });
+
+  it('toggles dark class on documentElement and persists theme choice in localStorage', () => {
+    const classSet = new Set();
+    const mockDoc = {
+      documentElement: {
+        classList: {
+          add: (cls) => classSet.add(cls),
+          remove: (cls) => classSet.delete(cls),
+          contains: (cls) => classSet.has(cls),
+        },
+      },
+    };
+    const store = new Map();
+    const mockStorage = {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, v),
+    };
+
+    // Default theme is light
+    expect(loadSavedTheme(mockStorage)).toBe('light');
+    applyTheme('light', mockDoc, mockStorage);
+    expect(classSet.has('dark')).toBe(false);
+    expect(mockStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+
+    // Toggle to dark -> sets class on <html> & saves in localStorage
+    const afterDark = toggleTheme('light', mockDoc, mockStorage);
+    expect(afterDark).toBe('dark');
+    expect(classSet.has('dark')).toBe(true);
+    expect(mockStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(loadSavedTheme(mockStorage)).toBe('dark');
+
+    // Toggle back to light -> removes class & updates storage
+    const afterLight = toggleTheme('dark', mockDoc, mockStorage);
+    expect(afterLight).toBe('light');
+    expect(classSet.has('dark')).toBe(false);
+    expect(mockStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
   });
 });

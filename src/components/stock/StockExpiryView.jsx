@@ -1,221 +1,531 @@
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import {
-  AlertTriangle,
-  ArrowUpRight,
-  Clock,
-  Package,
-  Plus,
-  Wallet,
-} from 'lucide-react';
-import { computeStockExpirySummary } from '../../engine/unitEconomics.js';
+  CREATE_NEW_ITEM_VALUE,
+  buildBatchAndOptionalProduct,
+  computeStockExpirySummary,
+} from '../../engine/unitEconomics.js';
 import { formatINR } from '../../utils/formatters.js';
 
-const STATUS_BADGES = {
-  expiring_soon: { label: 'Expiring Soon', cls: 'bg-rose-100 text-[#DC2626] border-rose-200' },
-  watch_closely: { label: 'Watch Closely', cls: 'bg-amber-100 text-[#D97706] border-amber-200' },
-  cash_locked: { label: 'Cash Stuck >60d', cls: 'bg-amber-100 text-[#D97706] border-amber-200' },
-  healthy: { label: 'Healthy Stock', cls: 'bg-emerald-100 text-[#059669] border-emerald-200' },
-};
+function formatExpiryDate(daysToExpiry) {
+  if (daysToExpiry === null || daysToExpiry === undefined) return 'Does not expire';
+  const target = new Date();
+  target.setDate(target.getDate() + Number(daysToExpiry));
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(target);
+}
 
-export function StockExpiryView({ catalog, batchStock, onAddBatch, onClearBatch }) {
+export function StockExpiryView({
+  catalog,
+  batchStock,
+  shopCategory = 'kirana',
+  shopAvgWasteRate = null,
+  shopLoggedDays = 0,
+  initialShowForm = false,
+  onAddBatch,
+  onClearBatch,
+  onMakeCombo,
+  onTestPrice,
+}) {
   const summary = computeStockExpirySummary(catalog, batchStock);
-  const [showForm, setShowForm] = useState(false);
-  const [itemId, setItemId] = useState(catalog[0]?.id || '');
+  const [filterTab, setFilterTab] = useState('all');
+  const [showForm, setShowForm] = useState(initialShowForm);
+  const [itemId, setItemId] = useState(catalog[0]?.id || CREATE_NEW_ITEM_VALUE);
+  const [newItemName, setNewItemName] = useState('');
+  const [newBuyingCost, setNewBuyingCost] = useState('');
+  const [newSellingPrice, setNewSellingPrice] = useState('');
   const [batchCode, setBatchCode] = useState('NEW-01');
   const [unitsOnHand, setUnitsOnHand] = useState(25);
   const [daysToExpiry, setDaysToExpiry] = useState(5);
   const [nonPerishable, setNonPerishable] = useState(false);
 
+  const selectedItemId =
+    catalog.length === 0
+      ? CREATE_NEW_ITEM_VALUE
+      : itemId === CREATE_NEW_ITEM_VALUE || catalog.some((c) => c.id === itemId)
+        ? itemId
+        : catalog[0].id;
+  const isCreatingNew =
+    catalog.length === 0 || selectedItemId === CREATE_NEW_ITEM_VALUE;
+
+  const candidatePayload = buildBatchAndOptionalProduct({
+    existingCatalog: catalog,
+    selectedItemId,
+    newItemName,
+    buyingCost: newBuyingCost,
+    sellingPrice: newSellingPrice,
+    batchCode,
+    unitsOnHand,
+    daysToExpiry,
+    nonPerishable,
+    shopCategory,
+    shopAvgWasteRate,
+    shopLoggedDays,
+  });
+
+  const allBatches = summary.enrichedBatches;
+  const expiringBatches = summary.expiringSoon;
+  const noExpiryBatches = allBatches.filter((b) => b.isNonPerishable);
+  const healthyStockBatches = allBatches.filter(
+    (b) => b.status === 'healthy' || b.status === 'watch_closely'
+  );
+
+  const healthyUnits = healthyStockBatches.reduce((sum, b) => sum + b.units_on_hand, 0);
+
+  const visibleBatches =
+    filterTab === 'expiring'
+      ? expiringBatches
+      : filterTab === 'healthy'
+        ? healthyStockBatches
+        : filterTab === 'no_expiry'
+          ? noExpiryBatches
+          : allBatches;
+
+  const filterPills = [
+    { id: 'all', label: `All Batches (${allBatches.length})` },
+    { id: 'expiring', label: `Expiring Soon (${expiringBatches.length})` },
+    { id: 'healthy', label: `Good Stock (${healthyStockBatches.length})` },
+    { id: 'no_expiry', label: `No Expiry (${noExpiryBatches.length})` },
+  ];
+
+  const hasExpiringUrgent = expiringBatches.length > 0;
+  const hasCashStuckUrgent = !hasExpiringUrgent && summary.cashLocked.length > 0;
+  const urgentItems = hasExpiringUrgent ? expiringBatches : summary.cashLocked;
+
   function handleSubmit(e) {
     e.preventDefault();
-    const item = catalog.find((c) => c.id === itemId) || catalog[0];
-    if (!item) return;
-    onAddBatch({
-      id: `b-${Date.now()}`,
-      item_id: item.id,
-      batch_code: batchCode.trim() || 'BATCH',
-      units_on_hand: Math.max(1, Number(unitsOnHand) || 1),
-      unit_cost: item.direct_cost,
-      days_in_stock: 1,
-      days_to_expiry: nonPerishable ? null : Math.max(1, Number(daysToExpiry) || 1),
-      is_non_perishable: nonPerishable,
+    const payload = buildBatchAndOptionalProduct({
+      existingCatalog: catalog,
+      selectedItemId,
+      newItemName,
+      buyingCost: newBuyingCost,
+      sellingPrice: newSellingPrice,
+      batchCode,
+      unitsOnHand,
+      daysToExpiry,
+      nonPerishable,
+      shopCategory,
+      shopAvgWasteRate,
+      shopLoggedDays,
     });
+    if (!payload.valid || !payload.newBatch) return;
+
+    onAddBatch(payload.newBatch, payload.newItem);
+    if (payload.newItem) {
+      setItemId(payload.newItem.id);
+    }
+    setNewItemName('');
+    setNewBuyingCost('');
+    setNewSellingPrice('');
     setShowForm(false);
   }
 
+  function getExpiryPill(batch) {
+    if (batch.isNonPerishable) {
+      if (batch.daysInStock > 60) {
+        return {
+          text: `In shop ${batch.daysInStock}d`,
+          cls: 'bg-amber-100 text-[#D97706] dark:bg-[#2A1F10] dark:text-[#FBBF24]',
+          sub: 'Slow moving',
+        };
+      }
+      return {
+        text: 'No expiry',
+        cls: 'bg-[#FAF9F6] text-[#57534E] border border-[#E7E2DA] dark:bg-[#27231F] dark:text-[#A89F96] dark:border-[#3A332D]',
+        sub: `In shop ${batch.daysInStock}d`,
+      };
+    }
+
+    if (batch.daysToExpiry <= 3) {
+      return {
+        text: `${batch.daysToExpiry} days left`,
+        cls: 'bg-rose-100 text-[#DC2626] dark:bg-[#2B1416] dark:text-[#F87171]',
+        sub: formatExpiryDate(batch.daysToExpiry),
+      };
+    }
+    if (batch.daysToExpiry <= 7) {
+      return {
+        text: `${batch.daysToExpiry} days left`,
+        cls: 'bg-amber-100 text-[#D97706] dark:bg-[#2A1F10] dark:text-[#FBBF24]',
+        sub: formatExpiryDate(batch.daysToExpiry),
+      };
+    }
+    return {
+      text: `${batch.daysToExpiry} days left`,
+      cls: 'bg-emerald-100 text-[#059669] dark:bg-[#0D281E] dark:text-[#34D399]',
+      sub: formatExpiryDate(batch.daysToExpiry),
+    };
+  }
+
   return (
-    <div className="space-y-6">
-      {/* Top 3 Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl bg-white border border-[#E7E2DA] p-5">
-          <div className="text-xs font-semibold text-[#57534E]">Total Stock Value</div>
-          <div className="mt-1.5 text-3xl font-extrabold text-[#1C1917]">
-            {formatINR(summary.totalStockValue)}
-          </div>
-        </div>
-
-        <div className="rounded-2xl bg-white border border-[#E7E2DA] p-5">
-          <div className="text-xs font-semibold text-[#57534E]">Expiring Within 7 Days</div>
-          <div className={`mt-1.5 text-3xl font-extrabold ${summary.cashAtExpiryRisk > 0 ? 'text-[#DC2626]' : 'text-[#059669]'}`}>
-            {formatINR(summary.cashAtExpiryRisk)}
-          </div>
-        </div>
-
-        <div className="rounded-2xl bg-white border border-[#E7E2DA] p-5">
-          <div className="text-xs font-semibold text-[#57534E]">Cash Stuck Over 60 Days</div>
-          <div className={`mt-1.5 text-3xl font-extrabold ${summary.cashLockedOver60Days > 0 ? 'text-[#D97706]' : 'text-[#059669]'}`}>
-            {formatINR(summary.cashLockedOver60Days)}
-          </div>
-        </div>
-      </div>
-
-      {/* Batch List Header + Add Batch */}
+    <div className="space-y-5">
+      {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-extrabold text-[#1C1917]">Batch Stock & Shelf Age</h2>
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB] tracking-tight">
+            Stock &amp; Expiry
+          </h1>
+          <p className="text-xs sm:text-sm text-[#57534E] dark:text-[#A89F96] mt-0.5">
+            Check what is expiring soon and how much money is tied up in your stock.
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => setShowForm((s) => !s)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B3A2B] px-4 py-2 text-xs font-bold text-white hover:bg-[#732E21]"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#8B3A2B] hover:bg-[#732E22] dark:bg-[#A84432] dark:hover:bg-[#BD503C] px-4 py-2 text-xs font-bold text-white transition"
         >
           <Plus className="h-4 w-4" />
-          Add Batch
+          Add Stock Batch
         </button>
+      </div>
+
+      {/* Filter Pill Row */}
+      <div className="flex flex-wrap gap-2">
+        {filterPills.map((pill) => {
+          const active = filterTab === pill.id;
+          return (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => setFilterTab(pill.id)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold border transition ${
+                active
+                  ? 'bg-[#EA580C] dark:bg-[#F97316] text-white border-[#EA580C] dark:border-[#F97316]'
+                  : 'bg-white dark:bg-[#1E1B18] text-[#57534E] dark:text-[#A89F96] border-[#E7E2DA] dark:border-[#322C27] hover:bg-[#FFF7ED] dark:hover:bg-[#27231F]'
+              }`}
+            >
+              {pill.label}
+            </button>
+          );
+        })}
       </div>
 
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl bg-white border border-[#E7E2DA] p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
+          className="rounded-2xl bg-white dark:bg-[#1E1B18] border border-[#E7E2DA] dark:border-[#322C27] p-4 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end"
         >
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-[#57534E] mb-1">Item</label>
-            <select
-              value={itemId}
-              onChange={(e) => setItemId(e.target.value)}
-              className="w-full rounded-xl border border-[#E7E2DA] bg-white px-3 py-2 text-xs font-semibold"
-            >
-              {catalog.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
+            <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+              Item
+            </label>
+            {catalog.length === 0 ? (
+              <input
+                type="text"
+                placeholder="Type item name (e.g., Basmati Rice 5kg)"
+                value={newItemName}
+                onChange={(e) => setNewItemName(e.target.value)}
+                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-xs font-semibold focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+              />
+            ) : (
+              <select
+                value={selectedItemId}
+                onChange={(e) => setItemId(e.target.value)}
+                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-xs font-semibold focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+              >
+                {catalog.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+                <option value={CREATE_NEW_ITEM_VALUE}>+ Add New Item...</option>
+              </select>
+            )}
           </div>
+
           <div>
-            <label className="block text-xs font-semibold text-[#57534E] mb-1">Batch Code</label>
+            <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+              Lot / Batch Name
+            </label>
             <input
               type="text"
               value={batchCode}
               onChange={(e) => setBatchCode(e.target.value)}
-              className="w-full rounded-xl border border-[#E7E2DA] px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-xs focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
             />
           </div>
+
           <div>
-            <label className="block text-xs font-semibold text-[#57534E] mb-1">Units</label>
+            <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+              Units
+            </label>
             <input
               type="number"
               min="1"
               value={unitsOnHand}
               onChange={(e) => setUnitsOnHand(e.target.value)}
-              className="w-full rounded-xl border border-[#E7E2DA] px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-xs focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
             />
           </div>
-          <div className="flex items-center gap-2">
-            {!nonPerishable && (
-              <div className="flex-1">
-                <label className="block text-xs font-semibold text-[#57534E] mb-1">Days Left</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={daysToExpiry}
-                  onChange={(e) => setDaysToExpiry(e.target.value)}
-                  className="w-full rounded-xl border border-[#E7E2DA] px-2.5 py-2 text-xs"
-                />
-              </div>
-            )}
+
+          {!nonPerishable ? (
+            <div>
+              <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                Days Left
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={daysToExpiry}
+                onChange={(e) => setDaysToExpiry(e.target.value)}
+                className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-2.5 py-2 text-xs focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+              />
+            </div>
+          ) : (
+            <div className="hidden sm:block" />
+          )}
+
+          <div className="flex justify-end">
             <button
               type="submit"
-              className="rounded-xl bg-[#8B3A2B] px-4 py-2 text-xs font-bold text-white hover:bg-[#732E21]"
+              disabled={!candidatePayload.valid}
+              className="w-full sm:w-auto rounded-xl bg-[#8B3A2B] hover:bg-[#732E22] dark:bg-[#A84432] dark:hover:bg-[#BD503C] px-4 py-2 text-xs font-bold text-white disabled:opacity-45 disabled:cursor-not-allowed transition"
             >
               Save
             </button>
           </div>
-          <label className="sm:col-span-5 flex items-center gap-2 text-xs font-semibold text-[#57534E]">
+
+          {isCreatingNew && (
+            <div className="sm:col-span-6 grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2 border-t border-[#EFEAE4] dark:border-[#322C27]">
+              {catalog.length > 0 && (
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                    New Item Name
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Type item name (e.g., Basmati Rice 5kg)"
+                    value={newItemName}
+                    onChange={(e) => setNewItemName(e.target.value)}
+                    className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-xs font-semibold focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                  Buying Cost (₹/unit)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  placeholder="e.g., 420"
+                  value={newBuyingCost}
+                  onChange={(e) => setNewBuyingCost(e.target.value)}
+                  className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-xs focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                  Selling Price (₹/unit)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="0.5"
+                  placeholder="e.g., 520"
+                  value={newSellingPrice}
+                  onChange={(e) => setNewSellingPrice(e.target.value)}
+                  className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] px-3 py-2 text-xs focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+
+          <label className="sm:col-span-6 flex items-center gap-2 text-xs font-semibold text-[#57534E] dark:text-[#A89F96]">
             <input
               type="checkbox"
               checked={nonPerishable}
               onChange={(e) => setNonPerishable(e.target.checked)}
-              className="h-4 w-4 accent-[#8B3A2B]"
+              className="h-4 w-4 accent-[#EA580C] dark:accent-[#F97316]"
             />
-            Non-perishable (no expiry date)
+            Does not expire
           </label>
         </form>
       )}
 
-      {/* Batch Cards */}
-      <div className="space-y-3">
-        {summary.enrichedBatches.length === 0 ? (
-          <div className="rounded-2xl bg-white border border-dashed border-[#E7E2DA] p-8 text-center text-sm text-[#78716C]">
-            No batches logged yet. Click <strong>Add Batch</strong> to track expiry dates and shelf age.
+      {/* Top 3-Card Summary Strip with Urgency Hierarchy */}
+      <div className="grid grid-cols-1 md:grid-cols-[1.6fr_1fr_1fr] gap-4 items-stretch">
+        {/* Left: Wider Prominent Soft-Red Alert Card */}
+        {hasExpiringUrgent || hasCashStuckUrgent ? (
+          <div className="rounded-2xl bg-[#FEF2F2] border border-[#EF4444] dark:bg-[#2B1416] dark:border-[#EF4444]/50 p-5 flex flex-col justify-between space-y-2.5">
+            <div>
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#DC2626] dark:text-[#F87171]">
+                {hasExpiringUrgent
+                  ? '⚠ URGENT: EXPIRING THIS WEEK'
+                  : '⚠ URGENT: SITTING UNSOLD (60+ DAYS)'}
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+                {hasExpiringUrgent
+                  ? `${formatINR(summary.cashAtExpiryRisk)} at Risk`
+                  : `${formatINR(summary.cashLockedOver60Days)} Tied Up`}
+                <span className="ml-2 text-sm font-bold text-[#DC2626] dark:text-[#F87171]">
+                  · {urgentItems.length} {urgentItems.length === 1 ? 'Batch' : 'Batches'}
+                </span>
+              </div>
+
+              <ul className="mt-2 space-y-1 text-xs font-semibold text-[#57534E] dark:text-[#A89F96]">
+                {urgentItems.slice(0, 3).map((b) => (
+                  <li key={b.id}>
+                    • {b.units_on_hand} units {b.itemName} ·{' '}
+                    {hasExpiringUrgent ? `${b.daysToExpiry} days left` : `In shop ${b.daysInStock}d`}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="text-xs font-bold text-[#DC2626] dark:text-[#F87171]">
+              Discount or bundle soon so you don&apos;t lose money.
+            </div>
           </div>
         ) : (
-          summary.enrichedBatches.map((batch) => {
-            const badge = STATUS_BADGES[batch.status];
-            return (
-              <div
-                key={batch.id}
-                className="rounded-2xl bg-white border border-[#E7E2DA] p-4 flex flex-wrap items-center justify-between gap-4"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Package className="h-4 w-4 text-[#8B3A2B]" />
-                    <span className="text-sm font-extrabold text-[#1C1917]">{batch.itemName}</span>
-                    <span className="rounded-md bg-[#FAF9F6] border border-[#E7E2DA] px-2 py-0.5 text-[11px] font-bold text-[#57534E]">
-                      {batch.batch_code}
-                    </span>
-                    <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}>
-                      {badge.label}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#57534E]">
-                    <span>
-                      On hand: <strong className="text-[#1C1917]">{batch.units_on_hand} units</strong>
-                    </span>
-                    <span>
-                      Cash tied up: <strong className="text-[#1C1917]">{formatINR(batch.stockValue)}</strong>
-                    </span>
-                    {batch.daysToExpiry !== null ? (
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        Expires in <strong>{batch.daysToExpiry} days</strong>
-                        {batch.excessBeforeExpiry > 0 && (
-                          <span className="text-[#DC2626] font-bold">
-                            · ~{batch.excessBeforeExpiry} may spoil
-                          </span>
-                        )}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1">
-                        <Wallet className="h-3.5 w-3.5" />
-                        In shop for <strong>{batch.daysInStock} days</strong>
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {(batch.status === 'expiring_soon' || batch.status === 'cash_locked') && (
-                  <button
-                    type="button"
-                    onClick={() => onClearBatch(batch.item_id, batch.units_on_hand)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#FAF9F6] border border-[#E7E2DA] px-3.5 py-2 text-xs font-bold text-[#8B3A2B] hover:border-[#8B3A2B]"
-                  >
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    Test Clearance Price
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </button>
-                )}
+          <div className="rounded-2xl bg-[#ECFDF5] border border-[#10B981] dark:bg-[#0D281E] dark:border-[#10B981]/50 p-5 flex flex-col justify-between">
+            <div>
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#059669] dark:text-[#34D399]">
+                ✓ NOTHING URGENT
               </div>
-            );
-          })
+              <div className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+                ₹0 at Risk
+              </div>
+              <p className="mt-1.5 text-xs text-[#047857] dark:text-[#34D399]">
+                No batches expiring this week or sitting unsold over 60 days.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Middle: Compact Card */}
+        <div className="rounded-2xl bg-white dark:bg-[#1E1B18] border border-[#E7E2DA] dark:border-[#322C27] p-5 flex flex-col justify-between">
+          <div>
+            <div className="text-xs font-semibold text-[#57534E] dark:text-[#A89F96]">Good Stock</div>
+            <div className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+              {healthyUnits} units
+            </div>
+          </div>
+          <div className="mt-2 text-xs text-[#78716C] dark:text-[#A89F96]">
+            {healthyStockBatches.length} {healthyStockBatches.length === 1 ? 'batch' : 'batches'} • Selling normally
+          </div>
+        </div>
+
+        {/* Right: Compact Card */}
+        <div className="rounded-2xl bg-white dark:bg-[#1E1B18] border border-[#E7E2DA] dark:border-[#322C27] p-5 flex flex-col justify-between">
+          <div>
+            <div className="text-xs font-semibold text-[#57534E] dark:text-[#A89F96]">
+              Money Tied Up in Stock
+            </div>
+            <div className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+              {formatINR(summary.totalStockValue)}
+            </div>
+          </div>
+          <div className="mt-2 text-xs text-[#78716C] dark:text-[#A89F96]">
+            Total value of stock on hand
+          </div>
+        </div>
+      </div>
+
+      {/* Single Clean Table Card: Stock & Expiry List */}
+      <div className="rounded-2xl bg-white dark:bg-[#1E1B18] border border-[#E7E2DA] dark:border-[#322C27] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#EFEAE4] dark:border-[#322C27] flex items-center justify-between">
+          <h2 className="text-sm font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">Stock Batches</h2>
+          <span className="text-xs text-[#78716C] dark:text-[#A89F96]">{visibleBatches.length} batches</span>
+        </div>
+
+        {visibleBatches.length === 0 ? (
+          <div className="p-8 text-center text-sm text-[#78716C] dark:text-[#A89F96]">
+            No batches match this filter.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#EFEAE4] dark:border-[#3A332D] bg-[#FAF9F6] dark:bg-[#27231F] text-[11px] font-bold uppercase tracking-wider text-[#78716C] dark:text-[#A89F96]">
+                  <th className="py-3 px-4">Item &amp; Batch</th>
+                  <th className="py-3 px-4">Units Left</th>
+                  <th className="py-3 px-4">Expiry</th>
+                  <th className="py-3 px-4">Stock Value</th>
+                  <th className="py-3 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFEAE4] dark:divide-[#322C27] text-sm">
+                {visibleBatches.map((batch) => {
+                  const expiryPill = getExpiryPill(batch);
+                  const isUrgent =
+                    batch.status === 'expiring_soon' || batch.status === 'cash_locked';
+
+                  return (
+                    <tr
+                      key={batch.id}
+                      className="hover:bg-[#FAF9F6]/70 dark:hover:bg-[#27231F]/70 transition"
+                    >
+                      <td className="py-3.5 px-4">
+                        <div className="font-bold text-[#1C1917] dark:text-[#F5F0EB]">
+                          {batch.itemName}
+                        </div>
+                        <div className="text-[11px] font-semibold text-[#78716C] dark:text-[#A89F96] mt-0.5">
+                          Batch {batch.batch_code}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 font-bold text-[#1C1917] dark:text-[#F5F0EB]">
+                        {batch.units_on_hand} units
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${expiryPill.cls}`}
+                        >
+                          {expiryPill.text}
+                        </span>
+                        <div className="text-[11px] text-[#78716C] dark:text-[#A89F96] mt-0.5">
+                          {expiryPill.sub}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <div className="font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+                          {formatINR(batch.stockValue)} total
+                        </div>
+                        <div className="text-[11px] text-[#78716C] dark:text-[#A89F96]">
+                          ({formatINR(batch.unit_cost, batch.unit_cost % 1 ? 1 : 0)}/unit)
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 text-right">
+                        {isUrgent ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onClearBatch(batch.item_id, batch.units_on_hand)}
+                              className="rounded-lg bg-[#EA580C] hover:bg-[#C2410C] dark:bg-[#F97316] dark:hover:bg-[#EA580C] px-3 py-1.5 text-xs font-bold text-white transition"
+                            >
+                              Discount
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onMakeCombo(batch.item_id)}
+                              className="rounded-lg border border-[#D6CFC7] dark:border-[#3A332D] bg-white dark:bg-[#27231F] px-3 py-1.5 text-xs font-bold text-[#1C1917] dark:text-[#F5F0EB] hover:border-[#EA580C] dark:hover:border-[#F97316] hover:text-[#C2410C] dark:hover:text-[#F97316] transition"
+                            >
+                              Make Combo
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onTestPrice(batch.item_id)}
+                            className="rounded-lg border border-[#D6CFC7] dark:border-[#3A332D] bg-white dark:bg-[#27231F] px-3 py-1.5 text-xs font-bold text-[#1C1917] dark:text-[#F5F0EB] hover:border-[#EA580C] dark:hover:border-[#F97316] hover:text-[#C2410C] dark:hover:text-[#F97316] transition"
+                          >
+                            Try Price
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

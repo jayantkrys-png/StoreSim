@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { CheckCircle2, ClipboardCheck, FastForward, Sparkles } from 'lucide-react';
-import { formatINR, todayISO } from '../../utils/formatters.js';
+import { ArrowRight, CheckCircle2, ClipboardCheck, Lightbulb, Plus } from 'lucide-react';
+import { todayISO } from '../../utils/formatters.js';
 
 const DAY_TYPES = [
   { id: 'weekday', label: 'Weekday' },
@@ -9,12 +9,32 @@ const DAY_TYPES = [
   { id: 'slow', label: 'Slow' },
 ];
 
+const ALERT_STYLES = {
+  red: {
+    card: 'bg-[#FEF2F2] border-[#FECACA] dark:bg-[#2B1416] dark:border-[#EF4444]/50',
+    badge: 'bg-white text-[#DC2626] border-[#FECACA] dark:bg-[#1E1B18] dark:text-[#F87171] dark:border-[#EF4444]/50',
+    link: 'text-[#DC2626] hover:text-rose-800 dark:text-[#F87171] dark:hover:text-rose-300',
+  },
+  emerald: {
+    card: 'bg-[#ECFDF5] border-[#A7F3D0] dark:bg-[#0D281E] dark:border-[#10B981]/50',
+    badge: 'bg-white text-[#059669] border-[#A7F3D0] dark:bg-[#1E1B18] dark:text-[#34D399] dark:border-[#10B981]/50',
+    link: 'text-[#059669] hover:text-emerald-800 dark:text-[#34D399] dark:hover:text-emerald-300',
+  },
+  amber: {
+    card: 'bg-[#FFFBEB] border-[#FDE68A] dark:bg-[#2A1F10] dark:border-[#F59E0B]/50',
+    badge: 'bg-white text-[#D97706] border-[#FDE68A] dark:bg-[#1E1B18] dark:text-[#FBBF24] dark:border-[#F59E0B]/50',
+    link: 'text-[#D97706] hover:text-amber-800 dark:text-[#FBBF24] dark:hover:text-amber-300',
+  },
+};
+
 export function DailyCloseCard({
   catalog,
-  decisionMemory,
   loggedDays,
+  alerts = [],
   onSaveDailyLog,
-  onSimulate14DaysPassed,
+  onClearExpiring,
+  onOrderWinner,
+  onOpenAudit,
 }) {
   const [selectedId, setSelectedId] = useState(catalog[0]?.id || '');
   const selectedItem = catalog.find((i) => i.id === selectedId) || catalog[0];
@@ -50,200 +70,249 @@ export function DailyCloseCard({
     setTimeout(() => setSavedNotice(false), 2000);
   }
 
-  const activeTests = decisionMemory.filter((d) => d.status === 'active');
-  const completedTests = decisionMemory.filter((d) => d.status === 'completed');
-
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      {/* 30-Second Daily Close */}
-      <div className="lg:col-span-7 rounded-2xl bg-white p-5 border border-[#E7E2DA]">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      {/* Bottom Left: Quick Daily Entry (30 sec) */}
+      <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#1E1B18] p-5 border border-[#E7E2DA] dark:border-[#322C27]">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="rounded-xl bg-[#FAF9F6] border border-[#E7E2DA] p-2 text-[#8B3A2B]">
+            <div className="rounded-xl bg-[#FFF7ED] dark:bg-[#27231F] border border-[#E7E2DA] dark:border-[#3A332D] p-2 text-[#EA580C] dark:text-[#F97316]">
               <ClipboardCheck className="h-5 w-5" />
             </div>
-            <h3 className="text-base font-extrabold text-[#1C1917]">30-Second Daily Close</h3>
+            <h3 className="text-base font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+              Quick Daily Entry (30 sec)
+            </h3>
           </div>
           {savedNotice && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-[#059669]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-[#0D281E] px-3 py-1 text-xs font-bold text-[#059669] dark:text-[#34D399]">
               <CheckCircle2 className="h-3.5 w-3.5" /> Saved
             </span>
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#57534E] mb-1">Item</label>
-              <select
-                value={selectedItem?.id || ''}
-                onChange={(e) => handleItemChange(e.target.value)}
-                className="w-full rounded-xl border border-[#E7E2DA] px-3 py-2 text-sm bg-white focus:border-[#8B3A2B] focus:outline-none"
+        {catalog.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[#D6CFC7] dark:border-[#3A332D] bg-[#FAF9F6] dark:bg-[#27231F] p-6 text-center space-y-3">
+            <div className="text-sm font-bold text-[#1C1917] dark:text-[#F5F0EB]">
+              No items added yet
+            </div>
+            <p className="text-xs text-[#57534E] dark:text-[#A89F96] max-w-sm mx-auto">
+              Add your first 2–3 items in Items &amp; Profit or save today&apos;s sales to track real profit.
+            </p>
+            {onOpenAudit && (
+              <button
+                type="button"
+                onClick={onOpenAudit}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#8B3A2B] hover:bg-[#732E22] dark:bg-[#A84432] dark:hover:bg-[#BD503C] px-4 py-2 text-xs font-bold text-white transition"
               >
-                {catalog.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
+                <Plus className="h-3.5 w-3.5" />
+                Add First Product
+              </button>
+            )}
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                  Item
+                </label>
+                <select
+                  value={selectedItem?.id || ''}
+                  onChange={(e) => handleItemChange(e.target.value)}
+                  className="w-full rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] px-3 py-2 text-sm bg-white dark:bg-[#27231F] text-[#1C1917] dark:text-[#F5F0EB] focus:border-[#EA580C] dark:focus:border-[#F97316] focus:outline-none"
+                >
+                  {catalog.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                  Day Type
+                </label>
+                <div className="grid grid-cols-4 gap-1">
+                  {DAY_TYPES.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setDayType(t.id)}
+                      className={`rounded-xl py-2 text-xs font-bold border transition ${
+                        dayType === t.id
+                          ? 'bg-[#EA580C] dark:bg-[#F97316] text-white border-[#EA580C] dark:border-[#F97316]'
+                          : 'bg-[#FAF9F6] dark:bg-[#27231F] text-[#57534E] dark:text-[#A89F96] border-[#E7E2DA] dark:border-[#3A332D] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27]'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#57534E] mb-1">Day Type</label>
-              <div className="grid grid-cols-4 gap-1">
-                {DAY_TYPES.map((t) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-end">
+              <div>
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                  Sold Today
+                </label>
+                <div className="flex items-center rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] overflow-hidden">
                   <button
-                    key={t.id}
                     type="button"
-                    onClick={() => setDayType(t.id)}
-                    className={`rounded-xl py-2 text-xs font-bold border transition ${
-                      dayType === t.id
-                        ? 'bg-[#EA580C] text-white border-[#EA580C]'
-                        : 'bg-[#FAF9F6] text-[#57534E] border-[#E7E2DA] hover:bg-[#FFF7ED]'
-                    }`}
+                    onClick={() => setUnitsSold((v) => Math.max(0, Number(v) - 1))}
+                    className="px-3 py-2 bg-[#FAF9F6] dark:bg-[#1E1B18] font-bold text-[#1C1917] dark:text-[#F5F0EB] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27]"
                   >
-                    {t.label}
+                    −
                   </button>
-                ))}
+                  <input
+                    type="number"
+                    min="0"
+                    value={unitsSold}
+                    onChange={(e) => setUnitsSold(e.target.value)}
+                    className="w-full text-center py-2 text-sm font-bold bg-transparent text-[#1C1917] dark:text-[#F5F0EB] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setUnitsSold((v) => Number(v) + 1)}
+                    className="px-3 py-2 bg-[#FAF9F6] dark:bg-[#1E1B18] font-bold text-[#1C1917] dark:text-[#F5F0EB] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27]"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-end">
-            <div>
-              <label className="block text-xs font-semibold text-[#57534E] mb-1">Sold Today</label>
-              <div className="flex items-center rounded-xl border border-[#E7E2DA] overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setUnitsSold((v) => Math.max(0, Number(v) - 1))}
-                  className="px-3 py-2 bg-[#FAF9F6] font-bold text-[#1C1917] hover:bg-[#F5EFE6]"
-                >
-                  −
-                </button>
+              <div>
+                <label className="block text-xs font-semibold text-[#57534E] dark:text-[#A89F96] mb-1">
+                  Damaged / Spoiled
+                </label>
+                <div className="flex items-center rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setUnitsWasted((v) => Math.max(0, Number(v) - 1))}
+                    className="px-3 py-2 bg-[#FAF9F6] dark:bg-[#1E1B18] font-bold text-[#1C1917] dark:text-[#F5F0EB] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27]"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    min="0"
+                    value={unitsWasted}
+                    onChange={(e) => setUnitsWasted(e.target.value)}
+                    className="w-full text-center py-2 text-sm font-bold bg-transparent text-[#1C1917] dark:text-[#F5F0EB] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setUnitsWasted((v) => Number(v) + 1)}
+                    className="px-3 py-2 bg-[#FAF9F6] dark:bg-[#1E1B18] font-bold text-[#1C1917] dark:text-[#F5F0EB] hover:bg-[#FFF7ED] dark:hover:bg-[#322C27]"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <label className="col-span-2 sm:col-span-1 flex items-center gap-2 rounded-xl border border-[#E7E2DA] dark:border-[#3A332D] bg-white dark:bg-[#27231F] px-3 py-2.5 cursor-pointer hover:bg-[#FAF9F6] dark:hover:bg-[#322C27]">
                 <input
-                  type="number"
-                  min="0"
-                  value={unitsSold}
-                  onChange={(e) => setUnitsSold(e.target.value)}
-                  className="w-full text-center py-2 text-sm font-bold focus:outline-none"
+                  type="checkbox"
+                  checked={cashOutStock}
+                  onChange={(e) => setCashOutStock(e.target.checked)}
+                  className="h-4 w-4 accent-[#EA580C] dark:accent-[#F97316]"
                 />
-                <button
-                  type="button"
-                  onClick={() => setUnitsSold((v) => Number(v) + 1)}
-                  className="px-3 py-2 bg-[#FAF9F6] font-bold text-[#1C1917] hover:bg-[#F5EFE6]"
-                >
-                  +
-                </button>
-              </div>
+                <span className="text-xs font-semibold text-[#1C1917] dark:text-[#F5F0EB]">
+                  Stock ran out
+                </span>
+              </label>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#57534E] mb-1">Spoilage / Waste</label>
-              <div className="flex items-center rounded-xl border border-[#E7E2DA] overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setUnitsWasted((v) => Math.max(0, Number(v) - 1))}
-                  className="px-3 py-2 bg-[#FAF9F6] font-bold text-[#1C1917] hover:bg-[#F5EFE6]"
-                >
-                  −
-                </button>
-                <input
-                  type="number"
-                  min="0"
-                  value={unitsWasted}
-                  onChange={(e) => setUnitsWasted(e.target.value)}
-                  className="w-full text-center py-2 text-sm font-bold focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setUnitsWasted((v) => Number(v) + 1)}
-                  className="px-3 py-2 bg-[#FAF9F6] font-bold text-[#1C1917] hover:bg-[#F5EFE6]"
-                >
-                  +
-                </button>
-              </div>
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-xs text-[#78716C] dark:text-[#A89F96]">
+                {loggedDays} days saved
+              </span>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#EA580C] hover:bg-[#C2410C] dark:bg-[#F97316] dark:hover:bg-[#EA580C] px-5 py-2 text-sm font-bold text-white transition"
+              >
+                Save Entry
+              </button>
             </div>
-
-            <label className="col-span-2 sm:col-span-1 flex items-center gap-2 rounded-xl border border-[#E7E2DA] px-3 py-2.5 cursor-pointer hover:bg-[#FAF9F6]">
-              <input
-                type="checkbox"
-                checked={cashOutStock}
-                onChange={(e) => setCashOutStock(e.target.checked)}
-                className="h-4 w-4 accent-[#8B3A2B]"
-              />
-              <span className="text-xs font-semibold text-[#1C1917]">Stock ran out</span>
-            </label>
-          </div>
-
-          <div className="flex items-center justify-between pt-1">
-            <span className="text-xs text-[#78716C]">{loggedDays} days logged</span>
-            <button
-              type="submit"
-              className="rounded-xl bg-[#8B3A2B] px-5 py-2 text-sm font-bold text-white hover:bg-[#732E21]"
-            >
-              Save Today
-            </button>
-          </div>
-        </form>
+          </form>
+        )}
       </div>
 
-      {/* Recent Changes & Shop Learning */}
-      <div className="lg:col-span-5 rounded-2xl bg-white p-5 border border-[#E7E2DA] flex flex-col justify-between">
+      {/* Bottom Right: What to Do Today (Top 3 Ranked Alerts) */}
+      <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#1E1B18] p-5 border border-[#E7E2DA] dark:border-[#322C27] flex flex-col justify-between">
         <div>
-          <div className="flex items-center gap-2 mb-3">
-            <Sparkles className="h-4 w-4 text-[#8B3A2B]" />
-            <h3 className="text-base font-extrabold text-[#1C1917]">Shop Learning</h3>
+          <div className="flex items-center gap-2 mb-3.5">
+            <Lightbulb className="h-4 w-4 text-[#EA580C] dark:text-[#F97316]" />
+            <h3 className="text-base font-extrabold text-[#1C1917] dark:text-[#F5F0EB]">
+              What to Do Today
+            </h3>
           </div>
 
-          {decisionMemory.length === 0 ? (
-            <div className="rounded-xl bg-[#FAF9F6] border border-dashed border-[#E7E2DA] p-4 text-center text-xs text-[#78716C]">
-              Apply a price change in What-If Simulator to track real 14-day results.
-            </div>
-          ) : (
-            <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-              {activeTests.map((dm) => {
-                const itemName = catalog.find((i) => i.id === dm.item_id)?.name || 'Item';
-                return (
-                  <div key={dm.id} className="rounded-xl border border-[#E7E2DA] bg-[#FAF9F6] p-3">
-                    <div className="flex items-center justify-between text-xs font-bold text-[#1C1917]">
-                      <span>{itemName}</span>
-                      <span className="text-[#8B3A2B]">
-                        {formatINR(dm.old_price)} → {formatINR(dm.new_price)}
-                      </span>
+          <div className="space-y-2.5">
+            {alerts.slice(0, 3).map((alert) => {
+              const style = ALERT_STYLES[alert.tone] || ALERT_STYLES.amber;
+              return (
+                <div
+                  key={alert.id}
+                  className={`rounded-xl border p-3 flex items-center justify-between gap-3 ${style.card}`}
+                >
+                  <div className="min-w-0">
+                    <span
+                      className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${style.badge}`}
+                    >
+                      {alert.badge}
+                    </span>
+                    <div className="mt-1 text-xs font-extrabold text-[#1C1917] dark:text-[#F5F0EB] truncate">
+                      {alert.title}
                     </div>
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-[#78716C]">Since {dm.start_date}</span>
-                      <button
-                        type="button"
-                        onClick={() => onSimulate14DaysPassed(dm.id)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#8B3A2B] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#732E21]"
-                      >
-                        <FastForward className="h-3 w-3" />
-                        Simulate 14 Days Passed
-                      </button>
-                    </div>
+                    <div className="text-[11px] text-[#57534E] dark:text-[#A89F96]">{alert.detail}</div>
                   </div>
-                );
-              })}
 
-              {completedTests.map((dm) => {
-                const itemName = catalog.find((i) => i.id === dm.item_id)?.name || 'Item';
-                return (
-                  <div key={dm.id} className="rounded-xl border border-[#E7E2DA] bg-emerald-50/50 p-3">
-                    <div className="flex items-center justify-between text-xs font-bold text-[#1C1917]">
-                      <span>{itemName}</span>
-                      <span className="text-[#059669]">
-                        {formatINR(dm.old_price)} → {formatINR(dm.new_price)} · Learned ✓
-                      </span>
-                    </div>
-                    <div className="mt-1 text-[11px] text-[#57534E]">
-                      14-day avg: <strong>{Number(dm.actual_14d_units).toFixed(1)}/day</strong>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  {alert.actionType === 'clear' && (
+                    <button
+                      type="button"
+                      onClick={() => onClearExpiring(alert.itemId, alert.units)}
+                      className={`shrink-0 inline-flex items-center gap-1 text-xs font-extrabold ${style.link}`}
+                    >
+                      {alert.actionLabel}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+
+                  {alert.actionType === 'order' && (
+                    <button
+                      type="button"
+                      onClick={() => onOrderWinner(alert.itemId)}
+                      className={`shrink-0 inline-flex items-center gap-1 text-xs font-extrabold ${style.link}`}
+                    >
+                      {alert.actionLabel}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+
+                  {alert.actionType === 'open_audit' && onOpenAudit && (
+                    <button
+                      type="button"
+                      onClick={onOpenAudit}
+                      className={`shrink-0 inline-flex items-center gap-1 text-xs font-extrabold ${style.link}`}
+                    >
+                      {alert.actionLabel}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-4 pt-3 border-t border-[#EFEAE4] dark:border-[#322C27] text-[11px] font-medium text-[#78716C] dark:text-[#A89F96]">
+          {loggedDays === 0
+            ? 'Starting estimate • Save Day 1 to track real profit'
+            : loggedDays === 1
+              ? 'Based on 1 day of your sales'
+              : `Based on ${loggedDays} days of your sales`}
         </div>
       </div>
     </div>
